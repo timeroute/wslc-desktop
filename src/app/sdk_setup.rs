@@ -55,6 +55,7 @@ impl AppView {
         self.client = None;
         self.sdk_setup_rx = Some(rx);
         self.sdk_setup_phase = Some(SdkSetupPhase::Running);
+        self.sdk_setup_verbose = false;
         self.sdk_setup_progress = 0.0;
         self.sdk_setup_status = self.t().sdk_setup_installing.into();
         self.wsl_step = SetupStepState::Running;
@@ -203,6 +204,11 @@ impl AppView {
                 SdkSetupEvent::Step { id, state } => {
                     self.apply_setup_step(id, state);
                 }
+                SdkSetupEvent::VersionMismatch(msg) => {
+                    self.sdk_setup_verbose = true;
+                    let line = i18n::fmt1(self.t().sdk_setup_log_mismatch, "err", &msg);
+                    self.append_sdk_log(line);
+                }
                 SdkSetupEvent::Finished(result) => {
                     finished = true;
                     match result {
@@ -324,6 +330,12 @@ impl AppView {
         let log_error = self.sdk_log_error.clone();
         let wsl_step = self.wsl_step.clone();
         let sdk_step = self.sdk_step.clone();
+        let show_details = self.sdk_setup_verbose || failed;
+        let phase_tag = if show_details {
+            phase.label(t)
+        } else {
+            t.sdk_setup_phase_loading
+        };
 
         modal_scrim(
             "sdk-setup-modal",
@@ -347,82 +359,108 @@ impl AppView {
                                 .text_color(badge_color)
                                 .text_xs()
                                 .font_semibold()
-                                .child(phase.label(t)),
+                                .child(phase_tag),
                         ),
                 )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t.sdk_setup_intro),
-                )
-                .child(self.render_setup_step(
-                    SetupStepId::WslVersion,
-                    1,
-                    t.sdk_setup_step_wsl,
-                    &wsl_step,
-                    cx,
-                ))
-                .child(self.render_setup_step(
-                    SetupStepId::SdkInstall,
-                    2,
-                    t.sdk_setup_step_sdk,
-                    &sdk_step,
-                    cx,
-                ))
-                .child(
-                    h_flex()
-                        .items_center()
-                        .justify_between()
+                .when(show_details, |panel| {
+                    panel.child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(t.sdk_setup_intro),
+                    )
+                })
+                .when(show_details, |panel| {
+                    panel
+                        .child(self.render_setup_step(
+                            SetupStepId::WslVersion,
+                            1,
+                            t.sdk_setup_step_wsl,
+                            &wsl_step,
+                            cx,
+                        ))
+                        .child(self.render_setup_step(
+                            SetupStepId::SdkInstall,
+                            2,
+                            t.sdk_setup_step_sdk,
+                            &sdk_step,
+                            cx,
+                        ))
                         .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .truncate()
-                                .child(self.sdk_setup_status.clone()),
+                            h_flex()
+                                .items_center()
+                                .justify_between()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .truncate()
+                                        .child(self.sdk_setup_status.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_semibold()
+                                        .child(format!("{:.0}%", self.sdk_setup_progress)),
+                                ),
                         )
                         .child(
-                            div()
-                                .text_xs()
-                                .font_semibold()
-                                .child(format!("{:.0}%", self.sdk_setup_progress)),
-                        ),
-                )
-                .child(
-                    Progress::new("sdk-setup-progress")
-                        .w_full()
-                        .h_2()
-                        .value(self.sdk_setup_progress),
-                )
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .child(
-                            Button::new("sdk-setup-view-logs")
-                                .label(if logs_open {
-                                    t.sdk_setup_hide_logs
-                                } else {
-                                    t.sdk_setup_view_logs
-                                })
-                                .when(failed, |button| button.primary())
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.sdk_logs_open = !this.sdk_logs_open;
-                                    cx.notify();
-                                })),
+                            Progress::new("sdk-setup-progress")
+                                .w_full()
+                                .h_2()
+                                .value(self.sdk_setup_progress),
                         )
-                        .when(failed, |row| {
-                            row.child(
-                                Button::new("sdk-setup-retry")
-                                    .primary()
-                                    .label(t.sdk_setup_retry)
-                                    .icon(IconName::RefreshCw)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.begin_sdk_setup(true, cx);
-                                    })),
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .child(
+                                    Button::new("sdk-setup-view-logs")
+                                        .label(if logs_open {
+                                            t.sdk_setup_hide_logs
+                                        } else {
+                                            t.sdk_setup_view_logs
+                                        })
+                                        .when(failed, |button| button.primary())
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.sdk_logs_open = !this.sdk_logs_open;
+                                            cx.notify();
+                                        })),
+                                )
+                                .when(failed, |row| {
+                                    row.child(
+                                        Button::new("sdk-setup-retry")
+                                            .primary()
+                                            .label(t.sdk_setup_retry)
+                                            .icon(IconName::RefreshCw)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.begin_sdk_setup(true, cx);
+                                            })),
+                                    )
+                                }),
+                        )
+                })
+                .when(!show_details, |panel| {
+                    panel.child(
+                        v_flex()
+                            .w_full()
+                            .gap_3()
+                            .py_6()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(t.sdk_setup_loading),
                             )
-                        }),
-                )
-                .when(logs_open, |panel| {
+                            .child(
+                                Progress::new("sdk-setup-progress-quiet")
+                                    .w_full()
+                                    .h_2()
+                                    .value(self.sdk_setup_progress),
+                            ),
+                    )
+                })
+                .when(logs_open && show_details, |panel| {
                     panel
                         .child(
                             scroll_log_pane("sdk-setup-logs", 220., cx).child(

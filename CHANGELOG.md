@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 启动/SDK 安装弹窗默认只显示加载状态，不再平铺版本检查步骤与状态日志；后台发现 SDK 与 WSL 版本不匹配（缓存落后或 SDK 报告需更新）时才切回详细的检查步骤与日志视图。
+  - The startup/SDK dialog now shows only a loading state by default instead of laying out probe steps and status logs. The detailed steps and logs return when the background detects a WSL/SDK version mismatch (stale cache or SDK-needs-update).
+
+
+- 升级 GPUI Kit 到 0.11.0（含 gpui-component / gpui-base 0.11.0、gpui-pre 0.3.14）；适配 `WindowBounds::centered` 新增的 display 参数。托盘依赖 gpui-tray 0.1.4 仍兼容。
+  - Upgrade GPUI Kit to 0.11.0 (with gpui-component / gpui-base 0.11.0 and gpui-pre 0.3.14); adapt to the new display argument of `WindowBounds::centered`. gpui-tray 0.1.4 remains compatible.
+
 ### 修复
 
 - 切换界面语言后退出时进程崩溃（`STATUS_STACK_BUFFER_OVERRUN`）：托盘菜单原先在重绘时回读正在被更新的 `AppView`，导致 GPUI 在事件循环里因重复借用而中止。现在托盘使用独立的语言全局，并同步更新原生提示文本。

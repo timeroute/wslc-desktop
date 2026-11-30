@@ -100,6 +100,8 @@ pub struct AppView {
     pull_poll_generation: u64,
     /// `Some` while the blocking SDK setup dialog must stay up.
     sdk_setup_phase: Option<SdkSetupPhase>,
+    /// Version mismatch detected in background — show the detailed steps/logs.
+    sdk_setup_verbose: bool,
     sdk_setup_status: SharedString,
     sdk_setup_progress: f32,
     sdk_setup_logs: Vec<SharedString>,
@@ -213,6 +215,7 @@ impl AppView {
             pull_rx: None,
             pull_poll_generation: 0,
             sdk_setup_phase: None,
+            sdk_setup_verbose: false,
             sdk_setup_status: t.sdk_setup_installing.into(),
             sdk_setup_progress: 0.0,
             sdk_setup_logs: Vec::new(),

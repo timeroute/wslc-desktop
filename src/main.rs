@@ -74,7 +74,7 @@ fn main() {
         });
 
         let window_options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(size(px(1080.), px(720.)), cx)),
+            window_bounds: Some(WindowBounds::centered(None, size(px(1080.), px(720.)), cx)),
             ..TitleBar::window_options()
         };
 

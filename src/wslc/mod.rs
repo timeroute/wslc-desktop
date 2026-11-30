@@ -160,6 +160,7 @@ impl WslcClient {
                     // Reserve 0–80% for download/cache; 80–100% for session boot.
                     SdkSetupEvent::Progress((p * 0.8).clamp(0.0, 80.0))
                 }
+                sdk_fetch::FetchEvent::Mismatch(s) => SdkSetupEvent::VersionMismatch(s),
             };
             let _ = tx_fetch.send(mapped);
         });
@@ -213,6 +214,9 @@ impl WslcClient {
             }
             Err(detail) => {
                 let _ = tx.send(SdkSetupEvent::Log(format!("Live session failed: {detail}")));
+                if detail.contains("SDK_NEEDS_UPDATE") {
+                    let _ = tx.send(SdkSetupEvent::VersionMismatch(detail.clone()));
+                }
                 let _ = tx.send(SdkSetupEvent::Progress(0.0));
                 let _ = tx.send(SdkSetupEvent::Step {
                     id: SetupStepId::SdkInstall,

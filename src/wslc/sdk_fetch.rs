@@ -14,7 +14,7 @@ use anyhow::{anyhow, Context as _, Result};
 use serde::{Deserialize, Serialize};
 
 use super::sdk_cache;
-use super::sdk_version::pick_nuget_version;
+use super::sdk_version::{cache_compatible, pick_nuget_version};
 use super::wsl_probe;
 
 const NUGET_INDEX: &str =
@@ -26,6 +26,8 @@ pub enum FetchEvent {
     Status(String),
     Log(String),
     Progress(f32),
+    /// Cached or selected SDK version cannot serve this host.
+    Mismatch(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,6 +66,15 @@ pub fn ensure_sdk_dir(
     let arch = sdk_cache::native_arch();
     emit(FetchEvent::Log(format!("Native arch folder: {arch}")));
     emit(FetchEvent::Progress(12.0));
+
+    if let Some((_, stamp)) = sdk_cache::lookup(None, arch)
+        && !cache_compatible(&host, &stamp.nuget_version)
+    {
+        emit(FetchEvent::Mismatch(format!(
+            "cached SDK {} does not match host {}",
+            stamp.nuget_version, host
+        )));
+    }
 
     if !force_redownload
         && let Some((dir, stamp)) = sdk_cache::lookup(Some(&host), arch)
@@ -106,6 +117,11 @@ pub fn ensure_sdk_dir(
     emit(FetchEvent::Log(format!(
         "Selected NuGet package version: {nuget} (host {host})"
     )));
+    if !cache_compatible(&host, &nuget) {
+        emit(FetchEvent::Mismatch(format!(
+            "selected SDK {nuget} is older than host {host}"
+        )));
+    }
 
     let dir = sdk_cache::package_dir(&nuget, arch);
     if force_redownload && sdk_cache::dll_ready(&dir) {

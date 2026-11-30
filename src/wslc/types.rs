@@ -171,6 +171,8 @@ pub enum SdkSetupEvent {
         id: SetupStepId,
         state: SetupStepState,
     },
+    /// Host WSL / cached or selected SDK versions do not match; reveal details.
+    VersionMismatch(String),
     Finished(Result<super::WslcClient, String>),
 }
 
