@@ -1,13 +1,13 @@
 use std::sync::mpsc::Receiver;
 
-use gpui_kit::component::{ActiveTheme, ThemeMode, h_flex, input::InputState, v_flex};
+use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, h_flex, input::InputState, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::i18n::Locale;
 use crate::wslc::{
     ContainerInfo, EngineStatus, ImageInfo, PullEvent, SdkSetupEvent, SessionPrefs, SetupStepState,
-    TemplateStore, VolumeInfo, WslcClient,
+    TemplateStore, ThemePref, VolumeInfo, WslcClient,
 };
 
 mod close;
@@ -43,6 +43,9 @@ pub struct AppView {
     status: EngineStatus,
     section: Section,
     locale: Locale,
+    /// Persisted theme choice; `System` tracks the OS appearance.
+    theme_pref: ThemePref,
+    /// Currently applied GPUI theme mode.
     theme_mode: ThemeMode,
     containers: Vec<ContainerInfo>,
     images: Vec<ImageInfo>,
@@ -149,13 +152,16 @@ impl AppView {
                 .default_value("uname -a")
         });
         let session_prefs = WslcClient::load_session_prefs();
+        let theme_pref = session_prefs.theme;
+        let theme_mode = refresh::theme_mode_for(theme_pref, window);
 
         let mut view = Self {
             client: None,
             status: EngineStatus::unavailable(t.sdk_locked),
             section: Section::Overview,
             locale,
-            theme_mode: ThemeMode::Dark,
+            theme_pref,
+            theme_mode,
             containers: Vec::new(),
             images: Vec::new(),
             volumes: Vec::new(),
@@ -220,6 +226,20 @@ impl AppView {
             update_check: UpdateCheckPhase::Idle,
             update_check_poll_generation: 0,
         };
+        // Follow OS light/dark changes live while the choice is `System`.
+        cx.observe_window_appearance(window, |this, window, cx| {
+            if this.theme_pref != ThemePref::System {
+                return;
+            }
+            let mode = ThemeMode::from(window.appearance());
+            if this.theme_mode != mode {
+                this.theme_mode = mode;
+                Theme::change(mode, Some(window), cx);
+                cx.notify();
+            }
+        })
+        .detach();
+
         view.begin_sdk_setup(false, cx);
         view
     }

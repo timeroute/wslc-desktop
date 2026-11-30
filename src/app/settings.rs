@@ -2,7 +2,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use gpui_kit::component::{
-    ActiveTheme, Disableable as _, Sizable as _, ThemeMode,
+    ActiveTheme, Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
     h_flex, v_flex,
 };
@@ -12,8 +12,8 @@ use smol::Timer;
 
 use crate::i18n::{self, Locale};
 use crate::wslc::{
-    APP_VERSION, CloseBehavior, GITHUB_REPO_URL, HOMEPAGE_URL, SessionPrefs, UpdateStatus,
-    WslcClient, check_latest, open_url, releases_url,
+    APP_VERSION, CloseBehavior, GITHUB_REPO_URL, HOMEPAGE_URL, SessionPrefs, ThemePref,
+    UpdateStatus, WslcClient, check_latest, open_url, releases_url,
 };
 
 use super::state::UpdateCheckPhase;
@@ -135,7 +135,7 @@ impl AppView {
     pub(crate) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.t();
         let locale = self.locale;
-        let theme_mode = self.theme_mode;
+        let theme_pref = self.theme_pref;
         let cpu = self.session_prefs.cpu_count;
         let memory = self.session_prefs.memory_mb;
         let close_behavior = self.session_prefs.close_behavior;
@@ -202,22 +202,32 @@ impl AppView {
                         settings_card_section(t.theme, t.theme_hint, cx).child(
                                 h_flex()
                                     .gap_2()
+                                    .flex_wrap()
+                                    .child(
+                                        Button::new("theme-system")
+                                            .small()
+                                            .label(t.theme_system)
+                                            .when(theme_pref == ThemePref::System, |b| b.primary())
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.apply_theme(ThemePref::System, window, cx);
+                                            })),
+                                    )
                                     .child(
                                         Button::new("theme-dark")
                                             .small()
                                             .label(t.theme_dark)
-                                            .when(theme_mode == ThemeMode::Dark, |b| b.primary())
+                                            .when(theme_pref == ThemePref::Dark, |b| b.primary())
                                             .on_click(cx.listener(|this, _, window, cx| {
-                                                this.apply_theme(ThemeMode::Dark, window, cx);
+                                                this.apply_theme(ThemePref::Dark, window, cx);
                                             })),
                                     )
                                     .child(
                                         Button::new("theme-light")
                                             .small()
                                             .label(t.theme_light)
-                                            .when(theme_mode == ThemeMode::Light, |b| b.primary())
+                                            .when(theme_pref == ThemePref::Light, |b| b.primary())
                                             .on_click(cx.listener(|this, _, window, cx| {
-                                                this.apply_theme(ThemeMode::Light, window, cx);
+                                                this.apply_theme(ThemePref::Light, window, cx);
                                             })),
                                     ),
                             ),

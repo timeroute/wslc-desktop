@@ -134,7 +134,8 @@ pub enum SetupStepId {
 
 /// Why a setup step failed. The UI localizes the known variants.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(windows), allow(dead_code))]
+// Variants are constructed per platform; keep the enum stable across builds.
+#[allow(dead_code)]
 pub enum SetupFault {
     /// Registry `Lxss\Msi\Version` missing or unreadable.
     WslMissing,

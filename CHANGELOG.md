@@ -4,8 +4,17 @@
 
 ## [Unreleased]
 
+### 修复
+
+- 切换界面语言后退出时进程崩溃（`STATUS_STACK_BUFFER_OVERRUN`）：托盘菜单原先在重绘时回读正在被更新的 `AppView`，导致 GPUI 在事件循环里因重复借用而中止。现在托盘使用独立的语言全局，并同步更新原生提示文本。
+  - Fix a crash on exit after switching UI language: the tray menu builder read the `AppView` while it was being updated, re-entering an already mutably borrowed GPUI entity. The tray now keeps its own locale global and updates the native tooltip.
+- 清理 3 个编译警告（Windows 下不可辩驳的 `if let`、单实例错误码未使用、按平台构造的 `SetupFault` 变体）。
+  - Clear three compiler warnings (irrefutable `if let`, unused single-instance error code, platform-specific `SetupFault` variants).
+
 ### 新增
 
+- 主题默认跟随系统深浅色：设置页新增「跟随系统 / 深色 / 浅色」三选一，选择写入 `prefs.json`；选中跟随系统时，系统主题变化会实时同步到界面。
+  - Theme now follows the OS light/dark appearance by default. Settings offers System / Dark / Light; the choice is saved to `prefs.json` and system changes are applied live while System is selected.
 - 创建容器可填环境变量（逗号分隔 `KEY=VALUE`），通过启动进程传给容器；不写入模板，避免密钥明文落盘；因 SDK 只支持在启动进程上设置 env，需同时填写命令。
   - Container create accepts env vars (`KEY=VALUE`, comma-separated) applied to the init process. They are never saved to templates (may contain secrets), and require an explicit command because the SDK only exposes env on process settings.
 - 设置页「交流群」：展示微信号 `JavaScript2`，可一键复制；README 补充加群说明与二维码。

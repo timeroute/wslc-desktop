@@ -10,6 +10,16 @@ use super::paths::{app_data_dir, write_atomic};
 pub const DEFAULT_CPU_COUNT: u32 = 2;
 pub const DEFAULT_MEMORY_MB: u32 = 2048;
 
+/// Theme selection. `System` follows the OS light/dark appearance.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemePref {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
 /// What happens when the user closes the main window.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +39,8 @@ pub struct SessionPrefs {
     pub memory_mb: u32,
     #[serde(default)]
     pub close_behavior: CloseBehavior,
+    #[serde(default)]
+    pub theme: ThemePref,
 }
 
 impl Default for SessionPrefs {
@@ -37,6 +49,7 @@ impl Default for SessionPrefs {
             cpu_count: DEFAULT_CPU_COUNT,
             memory_mb: DEFAULT_MEMORY_MB,
             close_behavior: CloseBehavior::Ask,
+            theme: ThemePref::System,
         }
     }
 }
@@ -87,6 +100,7 @@ mod tests {
             cpu_count: 4,
             memory_mb: 4096,
             close_behavior: CloseBehavior::MinimizeToTray,
+            theme: ThemePref::Dark,
         };
         let bytes = serde_json::to_vec(&p).unwrap();
         let back: SessionPrefs = serde_json::from_slice(&bytes).unwrap();
@@ -98,5 +112,6 @@ mod tests {
         let json = br#"{"cpu_count":2,"memory_mb":2048}"#;
         let back: SessionPrefs = serde_json::from_slice(json).unwrap();
         assert_eq!(back.close_behavior, CloseBehavior::Ask);
+        assert_eq!(back.theme, ThemePref::System);
     }
 }

@@ -6,12 +6,21 @@ use gpui_kit::*;
 use smol::Timer;
 
 use crate::i18n::{self, Locale};
-use crate::wslc::{BackendKind, EngineStatus, WslcClient};
+use crate::wslc::{BackendKind, EngineStatus, ThemePref, WslcClient};
 
 use super::AppView;
 use super::poll::recv_all;
 use super::state::PullPhase;
 use super::widgets::{modal_panel, modal_scrim};
+
+/// Resolve the persisted preference to a concrete GPUI theme mode.
+pub(crate) fn theme_mode_for(pref: ThemePref, window: &Window) -> ThemeMode {
+    match pref {
+        ThemePref::System => ThemeMode::from(window.appearance()),
+        ThemePref::Dark => ThemeMode::Dark,
+        ThemePref::Light => ThemeMode::Light,
+    }
+}
 
 impl AppView {
     pub(crate) fn apply_locale(
@@ -25,7 +34,7 @@ impl AppView {
         }
         self.locale = locale;
         let t = self.t();
-        super::tray_icon::refresh_menu(cx);
+        super::tray_icon::refresh_menu(locale, cx);
         self.name_input.update(cx, |state, cx| {
             state.set_placeholder(t.name_placeholder, window, cx);
         });
@@ -87,15 +96,22 @@ impl AppView {
 
     pub(crate) fn apply_theme(
         &mut self,
-        mode: ThemeMode,
+        pref: ThemePref,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.theme_mode == mode {
+        if self.theme_pref == pref {
             return;
         }
-        self.theme_mode = mode;
-        Theme::change(mode, Some(window), cx);
+        self.theme_pref = pref;
+        self.theme_mode = theme_mode_for(pref, window);
+        Theme::change(self.theme_mode, Some(window), cx);
+
+        self.session_prefs.theme = pref;
+        if let Err(err) = WslcClient::save_session_prefs(self.session_prefs.clone().clamp()) {
+            let msg = i18n::fmt1(self.t().error_prefix, "err", err.to_string());
+            self.set_status(msg, cx);
+        }
         cx.notify();
     }
 

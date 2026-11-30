@@ -35,12 +35,6 @@
 
 Logs 走 fork 的 `LogsOptions`（底层 `wslc --session wslc-desktop container logs`）。关闭窗口可最小化到托盘（容器继续运行），或退出并停止运行中的容器；删除容器时命名卷需单独确认。会话本身不会在退出时 `terminate`，便于下次重连。
 
-## 交流群
-
-添加微信 **JavaScript2**，备注「WSLc」，即可拉你进交流群。也可扫下方二维码加好友。
-
-![微信二维码](docs/wechat-qr.png)
-
 ## 从源码构建
 
 **要求：** Windows 10/11 x64 · WSL 2.9.3+ · Rust stable-MSVC · VS 2022 C++ + Windows SDK + CMake
@@ -107,6 +101,12 @@ wix/                 MSI 快捷方式与图标
 src/app/             界面（overview / containers / images / volumes / settings）
 src/wslc/            SDK 封装与 Live 会话
 ```
+
+## 交流群
+
+添加微信 **JavaScript2**（备注「WSLc」）即可入群，也可扫码加好友。
+
+<img src="docs/wechat-qr-code.png" alt="微信二维码" height="200">
 
 ## 许可
 

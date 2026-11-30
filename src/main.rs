@@ -22,18 +22,25 @@ fn main() {
             single_instance::activate_existing_instance();
             return;
         }
-        Err(single_instance::AcquireError::Failed(_)) => {
+        Err(single_instance::AcquireError::Failed(code)) => {
             // Mutex creation failed; continue rather than blocking launch.
+            eprintln!("WSLc Desktop: single-instance mutex failed (code {code}); continuing.");
             None
         }
     };
+
+    let theme_pref = wslc::WslcClient::load_session_prefs().theme;
 
     let app = gpui_kit::application().with_assets(gpui_kit::assets::Assets);
 
     app.run(move |cx| {
         gpui_kit::init(cx);
-        // Override init's default Light theme before the first frame is shown.
-        Theme::change(ThemeMode::Dark, None, cx);
+        // Apply the saved theme before the first frame to avoid a Light flash.
+        match theme_pref {
+            wslc::ThemePref::System => Theme::sync_system_appearance(None, cx),
+            wslc::ThemePref::Dark => Theme::change(ThemeMode::Dark, None, cx),
+            wslc::ThemePref::Light => Theme::change(ThemeMode::Light, None, cx),
+        }
 
         tray_icon::install(cx);
 

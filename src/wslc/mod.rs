@@ -29,7 +29,7 @@ mod update_check;
 #[cfg(windows)]
 mod wsl_probe;
 
-pub use prefs::{CloseBehavior, SessionPrefs};
+pub use prefs::{CloseBehavior, SessionPrefs, ThemePref};
 pub use templates::{ContainerTemplate, TemplateEditError, TemplateStore, UpsertKind};
 pub use types::*;
 pub use update_check::{
@@ -69,9 +69,13 @@ struct ClientInner {
 
 impl Drop for ClientInner {
     fn drop(&mut self) {
-        #[cfg(windows)]
-        if let Backend::Live { tx, .. } = &self.backend {
-            let _ = tx.send(live::Cmd::Shutdown);
+        match &self.backend {
+            #[cfg(windows)]
+            Backend::Live { tx, .. } => {
+                let _ = tx.send(live::Cmd::Shutdown);
+            }
+            #[cfg(not(windows))]
+            Backend::Unsupported => {}
         }
     }
 }
