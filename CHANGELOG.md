@@ -4,8 +4,12 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-30
+
 ### 变更
 
+- 界面布局与样式优化：容器行改为图标按钮（带 tooltip）并把多行信息压成三行，状态用统一徽章显示；工具栏长状态文字截断并可悬停查看全文；标题栏更新按钮改为图标；概览路径可悬停查看、引擎程序标签国际化；按钮组统一换行；弹窗与日志面板改为按比例限高，避免小屏溢出。
+  - UI polish: container rows use icon buttons with tooltips and a compact three-line layout with a shared status badge; long toolbar status text truncates with a full-text tooltip; title-bar update button is icon-only; overview paths show tooltips; button groups wrap consistently; modals and log panes use relative max heights for small screens.
 - 启动阶段不再显示主界面：SDK 连接与静默版本检查都完成后才切入主界面；期间只显示全屏加载视图（失败时仍展示详细日志与重试）。GitHub 版本检查增加 10 秒超时，避免卡住启动。
   - The main UI is no longer shown during startup: it appears only after the SDK connects and the silent version check finishes. A full-screen loading view is shown meanwhile (failures still expose detailed logs and retry). The GitHub check now has a 10s timeout so it cannot stall startup.
 - 启动/SDK 安装弹窗默认只显示加载状态，不再平铺版本检查步骤与状态日志；后台发现 SDK 与 WSL 版本不匹配（缓存落后或 SDK 报告需更新）时才切回详细的检查步骤与日志视图。
@@ -110,7 +114,8 @@
 - 容器日志走 [`timeroute/wslc-rs`](https://github.com/timeroute/wslc-rs) 的 `LogsOptions`（`wslc --session wslc-desktop container logs`）。
   - Container logs use the `wslc-rs` fork rather than a separate CLI path.
 
-[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/timeroute/wslc-desktop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/timeroute/wslc-desktop/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/timeroute/wslc-desktop/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/timeroute/wslc-desktop/compare/v0.1.0...v0.1.1

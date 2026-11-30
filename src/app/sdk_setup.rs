@@ -374,7 +374,7 @@ impl AppView {
             modal_panel(cx)
                 .id("sdk-setup-panel")
                 .w(px(600.))
-                .max_h(px(680.))
+                .max_h(relative(0.86))
                 .overflow_y_scroll()
                 .child(
                     h_flex()

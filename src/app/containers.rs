@@ -22,7 +22,7 @@ use super::parsing::{
 use super::state::{ConfirmAction, PullPhase};
 use super::widgets::{
     list_header, modal_panel, modal_scrim, resource_list, resource_row, row_actions, scroll_log_pane,
-    settings_card,
+    settings_card, status_badge,
 };
 
 impl AppView {
@@ -483,11 +483,6 @@ impl AppView {
                     .w_full()
                     .items_start()
                     .gap_3()
-                    .child(div().mt_1().size_2().rounded_full().bg(if running {
-                        cx.theme().green
-                    } else {
-                        cx.theme().muted_foreground.opacity(0.5)
-                    }))
                     .child(
                         v_flex()
                             .flex_1()
@@ -522,31 +517,39 @@ impl AppView {
                                     }),
                             )
                             .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .truncate()
-                                    .child(image),
+                                h_flex()
+                                    .w_full()
+                                    .gap_2()
+                                    .items_center()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .truncate()
+                                            .child(image),
+                                    )
+                                    .child(status_badge(
+                                        status.clone(),
+                                        if running {
+                                            cx.theme().green
+                                        } else {
+                                            cx.theme().muted_foreground
+                                        },
+                                        cx,
+                                    )),
                             )
                             .child(
                                 div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(status),
-                            )
-                            .child(
-                                div()
+                                    .w_full()
                                     .text_xs()
                                     .text_color(cx.theme().muted_foreground)
                                     .truncate()
-                                    .child(format!("{ports_label}: {ports}")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .truncate()
-                                    .child(format!("{mounts_label}: {volumes}")),
+                                    .child(format!(
+                                        "{ports_label}: {ports}  ·  {mounts_label}: {volumes}"
+                                    )),
                             ),
                     )
                     .child(
@@ -554,7 +557,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-start", index))
                                     .small()
-                                    .label(t.start)
+                                    .icon(IconName::Play)
+                                    .tooltip(t.start)
                                     .disabled(ops_off || running)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.selected_container = Some(index);
@@ -573,7 +577,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-stop", index))
                                     .small()
-                                    .label(t.stop)
+                                    .icon(IconName::Square)
+                                    .tooltip(t.stop)
                                     .disabled(ops_off || !running)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.selected_container = Some(index);
@@ -592,7 +597,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-restart", index))
                                     .small()
-                                    .label(t.restart)
+                                    .icon(IconName::RotateCw)
+                                    .tooltip(t.restart)
                                     .disabled(ops_off)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.selected_container = Some(index);
@@ -611,7 +617,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-logs", index))
                                     .small()
-                                    .label(t.logs)
+                                    .icon(IconName::FileText)
+                                    .tooltip(t.logs)
                                     .disabled(ops_off)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_container_logs(index, cx);
@@ -620,7 +627,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-inspect", index))
                                     .small()
-                                    .label(t.inspect)
+                                    .icon(IconName::Eye)
+                                    .tooltip(t.inspect)
                                     .disabled(ops_off)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_container_inspect(index, cx);
@@ -629,7 +637,8 @@ impl AppView {
                             .child(
                                 Button::new(("container-exec", index))
                                     .small()
-                                    .label(t.exec)
+                                    .icon(IconName::SquareTerminal)
+                                    .tooltip(t.exec)
                                     .disabled(ops_off || !running)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.open_exec_modal(index, window, cx);
@@ -639,7 +648,8 @@ impl AppView {
                                 Button::new(("container-remove", index))
                                     .small()
                                     .danger()
-                                    .label(t.remove)
+                                    .icon(IconName::Delete)
+                                    .tooltip(t.remove)
                                     .disabled(ops_off)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.selected_container = Some(index);
@@ -887,7 +897,7 @@ impl AppView {
             modal_panel(cx)
                 .id("create-container-panel")
                 .w(px(560.))
-                .max_h(px(720.))
+                .max_h(relative(0.86))
                 .overflow_y_scroll()
                 .child(
                     div()
@@ -1007,6 +1017,7 @@ impl AppView {
                 .child(
                     h_flex()
                         .gap_2()
+                        .flex_wrap()
                         .justify_end()
                         .when(!save_open, |row| {
                             row.child(

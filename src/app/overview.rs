@@ -5,13 +5,14 @@ use gpui_kit::component::{
     h_flex,
     v_flex,
 };
+use gpui_kit::prelude::InteractiveElement as _;
 use gpui_kit::*;
 
 use crate::i18n;
 use crate::wslc::{APP_VERSION, BackendKind};
 
 use super::state::Section;
-use super::widgets::settings_card;
+use super::widgets::{settings_card, tooltip_on};
 use super::AppView;
 
 const SESSION_NAME: &str = "wslc-desktop";
@@ -77,7 +78,7 @@ impl AppView {
                                 cx,
                             ))
                             .child(self.overview_row(
-                                "wslcsdk",
+                                t.overview_binary,
                                 &self.status.binary,
                                 None,
                                 cx,
@@ -171,6 +172,7 @@ impl AppView {
             .child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .child(
                         Button::new("overview-go-containers")
                             .small()
@@ -226,6 +228,7 @@ impl AppView {
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let color = value_color.unwrap_or(cx.theme().foreground);
+        let value = value.into();
         h_flex()
             .w_full()
             .items_center()
@@ -239,11 +242,13 @@ impl AppView {
             )
             .child(
                 div()
+                    .id(format!("overview-value-{label}"))
                     .text_sm()
                     .font_medium()
                     .text_color(color)
                     .truncate()
-                    .child(value.into()),
+                    .tooltip(tooltip_on(value.clone()))
+                    .child(value),
             )
     }
 

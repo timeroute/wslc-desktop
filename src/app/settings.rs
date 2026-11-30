@@ -200,6 +200,7 @@ impl AppView {
                         settings_card_section(t.language, t.language_hint, cx).child(
                                 h_flex()
                                     .gap_2()
+                                    .flex_wrap()
                                     .child(
                                         Button::new("lang-zh")
                                             .small()

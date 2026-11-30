@@ -13,7 +13,7 @@ use crate::i18n::{self};
 use crate::wslc::BackendKind;
 
 use super::state::{Section, UpdateCheckPhase};
-use super::widgets::status_badge;
+use super::widgets::{status_badge, tooltip_on};
 use super::AppView;
 
 impl AppView {
@@ -138,7 +138,6 @@ impl AppView {
                             Button::new("titlebar-update")
                                 .ghost()
                                 .icon(IconName::RefreshCw)
-                                .label(t.titlebar_update)
                                 .tooltip(t.titlebar_update)
                                 .on_mouse_down(
                                     MouseButton::Left,
@@ -190,8 +189,12 @@ impl AppView {
                     )
                     .child(
                         div()
+                            .id("toolbar-status")
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
+                            .truncate()
+                            .min_w_0()
+                            .tooltip(tooltip_on(self.status.message.clone()))
                             .child(self.status.message.clone()),
                     ),
             )

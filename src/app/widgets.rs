@@ -1,10 +1,18 @@
-use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, tooltip::Tooltip, v_flex};
 use gpui_kit::*;
 
 use super::AppView;
 
 /// Shared width for confirm / close / most modal panels.
 pub(crate) const MODAL_WIDTH: f32 = 480.;
+
+/// Text tooltip for truncated labels (paths, long status lines).
+pub(crate) fn tooltip_on(
+    text: impl Into<SharedString>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |window, cx| Tooltip::new(text.clone()).build(window, cx)
+}
 
 impl AppView {
     pub(crate) fn empty_state(
@@ -127,6 +135,7 @@ pub(crate) fn modal_panel(cx: &Context<AppView>) -> Div {
         .p_5()
         .gap_3()
         .w(px(MODAL_WIDTH))
+        .max_h(relative(0.86))
         .rounded(cx.theme().radius_lg)
         .border_1()
         .border_color(cx.theme().border)
@@ -160,6 +169,7 @@ pub(crate) fn scroll_log_pane(
     div()
         .id(id)
         .h(px(height))
+        .max_h(relative(0.4))
         .w_full()
         .overflow_y_scroll()
         .rounded(cx.theme().radius)
