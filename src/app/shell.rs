@@ -12,7 +12,7 @@ use gpui_kit::*;
 use crate::i18n::{self};
 use crate::wslc::BackendKind;
 
-use super::state::Section;
+use super::state::{Section, UpdateCheckPhase};
 use super::widgets::status_badge;
 use super::AppView;
 
@@ -111,6 +111,10 @@ impl AppView {
 
     pub(crate) fn render_title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.t();
+        let update_url = match &self.update_check {
+            UpdateCheckPhase::Available { url, .. } => Some(url.clone()),
+            _ => None,
+        };
         // TitleBar content is WindowControlArea::Drag (HTCAPTION on Windows),
         // which swallows clicks. Keep TitleBar empty for drag + window controls,
         // and overlay the settings button as a sibling that `.occlude()`s the
@@ -129,6 +133,25 @@ impl AppView {
                     .right(px(120.))
                     .items_center()
                     .occlude()
+                    .when_some(update_url, |row, url| {
+                        row.child(
+                            Button::new("titlebar-update")
+                                .ghost()
+                                .icon(IconName::RefreshCw)
+                                .label(t.titlebar_update)
+                                .tooltip(t.titlebar_update)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|_, _, window, cx| {
+                                        window.prevent_default();
+                                        cx.stop_propagation();
+                                    }),
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_external_url(&url, cx);
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("titlebar-settings")
                             .ghost()

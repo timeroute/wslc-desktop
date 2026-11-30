@@ -219,6 +219,7 @@ impl AppView {
                             self.sdk_setup_status = self.t().ready.into();
                             self.append_sdk_log(self.t().sdk_setup_log_connected);
                             self.refresh(cx);
+                            self.maybe_finish_startup(cx);
                         }
                         Err(err) => {
                             self.client = None;
@@ -260,6 +261,36 @@ impl AppView {
         }
         cx.notify();
         self.sdk_setup_phase == Some(SdkSetupPhase::Running)
+    }
+
+    /// Full-screen startup view shown before the main window is ready.
+    pub(crate) fn render_boot_screen(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = self.t();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .child(
+                v_flex()
+                    .w(px(320.))
+                    .gap_4()
+                    .items_center()
+                    .child(div().text_xl().font_semibold().child(t.app_name))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(t.sdk_setup_loading),
+                    )
+                    .child(
+                        Progress::new("boot-progress")
+                            .w_full()
+                            .h_2()
+                            .value(self.sdk_setup_progress),
+                    ),
+            )
     }
 
     fn render_setup_step(

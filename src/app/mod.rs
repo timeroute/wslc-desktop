@@ -98,6 +98,9 @@ pub struct AppView {
     pull_logs: Vec<SharedString>,
     pull_rx: Option<Receiver<PullEvent>>,
     pull_poll_generation: u64,
+    /// Main UI stays hidden until SDK load and version check both finish.
+    startup_ready: bool,
+    update_check_done: bool,
     /// `Some` while the blocking SDK setup dialog must stay up.
     sdk_setup_phase: Option<SdkSetupPhase>,
     /// Version mismatch detected in background — show the detailed steps/logs.
@@ -228,6 +231,8 @@ impl AppView {
             sdk_log_error: None,
             update_check: UpdateCheckPhase::Idle,
             update_check_poll_generation: 0,
+            startup_ready: false,
+            update_check_done: false,
         };
         // Follow OS light/dark changes live while the choice is `System`.
         cx.observe_window_appearance(window, |this, window, cx| {
@@ -244,19 +249,35 @@ impl AppView {
         .detach();
 
         view.begin_sdk_setup(false, cx);
+        view.begin_silent_update_check(cx);
         view
+    }
+}
+
+impl AppView {
+    /// Enter the main UI only once both background startup tasks are done.
+    pub(crate) fn maybe_finish_startup(&mut self, cx: &mut Context<Self>) {
+        if self.startup_ready || !self.update_check_done {
+            return;
+        }
+        if self.sdk_setup_phase.is_none() && self.client.is_some() {
+            self.startup_ready = true;
+            cx.notify();
+        }
     }
 }
 
 impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let booting = !self.startup_ready;
         let show_setup = self.sdk_setup_phase.is_some();
         div()
             .relative()
             .size_full()
             .bg(cx.theme().background)
-            .child(
-                h_flex().size_full().child(self.render_sidebar(cx)).child(
+            .when(!booting, |root| {
+                root.child(
+                    h_flex().size_full().child(self.render_sidebar(cx)).child(
                     v_flex()
                         .size_full()
                         .min_w_0()
@@ -281,8 +302,10 @@ impl Render for AppView {
                                 })),
                         )
                         .child(self.render_status_bar(cx)),
-                ),
-            )
+                    ),
+                )
+            })
+            .when(booting, |root| root.child(self.render_boot_screen(cx)))
             .when(show_setup, |root| {
                 root.child(self.render_sdk_setup_modal(cx))
             })

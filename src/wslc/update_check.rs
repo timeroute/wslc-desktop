@@ -1,6 +1,7 @@
 //! App version + GitHub Releases latest check (open browser for updates).
 
 use std::process::Command;
+use std::time::Duration;
 
 use serde::Deserialize;
 
@@ -76,6 +77,7 @@ pub fn check_latest(current_version: &str) -> Result<UpdateStatus, String> {
 
 fn fetch_latest_release() -> Result<LatestReleaseJson, String> {
     let resp = ureq::get(LATEST_API)
+        .timeout(Duration::from_secs(10))
         .set("User-Agent", "wslc-desktop")
         .set("Accept", "application/vnd.github+json")
         .call()

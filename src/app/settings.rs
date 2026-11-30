@@ -62,7 +62,16 @@ impl AppView {
         }
     }
 
+    /// Check for a new app version on startup without showing any progress.
+    pub(crate) fn begin_silent_update_check(&mut self, cx: &mut Context<Self>) {
+        self.start_update_check(true, cx);
+    }
+
     pub(crate) fn begin_update_check(&mut self, cx: &mut Context<Self>) {
+        self.start_update_check(false, cx);
+    }
+
+    fn start_update_check(&mut self, silent: bool, cx: &mut Context<Self>) {
         if matches!(self.update_check, UpdateCheckPhase::Checking) {
             return;
         }
@@ -74,10 +83,15 @@ impl AppView {
             })
             .expect("spawn update-check thread");
 
-        self.update_check = UpdateCheckPhase::Checking;
+        // A silent check never enters `Checking`, so no UI is shown for it.
+        if !silent {
+            self.update_check = UpdateCheckPhase::Checking;
+        }
         self.update_check_poll_generation = self.update_check_poll_generation.wrapping_add(1);
         let generation = self.update_check_poll_generation;
-        cx.notify();
+        if !silent {
+            cx.notify();
+        }
 
         cx.spawn(async move |this, cx| {
             loop {
@@ -90,16 +104,22 @@ impl AppView {
                         match rx.try_recv() {
                             Ok(Ok(UpdateStatus::UpToDate { latest })) => {
                                 this.update_check = UpdateCheckPhase::UpToDate { latest };
+                                this.update_check_done = true;
+                                this.maybe_finish_startup(cx);
                                 cx.notify();
                                 false
                             }
                             Ok(Ok(UpdateStatus::Available { latest, url })) => {
                                 this.update_check = UpdateCheckPhase::Available { latest, url };
+                                this.update_check_done = true;
+                                this.maybe_finish_startup(cx);
                                 cx.notify();
                                 false
                             }
                             Ok(Err(err)) => {
                                 this.update_check = UpdateCheckPhase::Failed { message: err };
+                                this.update_check_done = true;
+                                this.maybe_finish_startup(cx);
                                 cx.notify();
                                 false
                             }
@@ -108,6 +128,8 @@ impl AppView {
                                 this.update_check = UpdateCheckPhase::Failed {
                                     message: this.t().op_channel_disconnected.to_string(),
                                 };
+                                this.update_check_done = true;
+                                this.maybe_finish_startup(cx);
                                 cx.notify();
                                 false
                             }
@@ -122,7 +144,7 @@ impl AppView {
         .detach();
     }
 
-    fn open_external_url(&mut self, url: &str, cx: &mut Context<Self>) {
+    pub(crate) fn open_external_url(&mut self, url: &str, cx: &mut Context<Self>) {
         match open_url(url) {
             Ok(()) => {}
             Err(err) => {

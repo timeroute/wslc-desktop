@@ -47,6 +47,7 @@ pub struct Strings {
     pub images: &'static str,
     pub volumes: &'static str,
     pub settings: &'static str,
+    pub titlebar_update: &'static str,
 
     pub overview_intro: &'static str,
     pub overview_engine: &'static str,
@@ -322,6 +323,7 @@ pub static EN: Strings = Strings {
     images: "Images",
     volumes: "Volumes",
     settings: "Settings",
+    titlebar_update: "Download update",
 
     overview_intro: "WSLc Desktop status, versions, and resource summary.",
     overview_engine: "Engine",
@@ -591,6 +593,7 @@ pub static ZH: Strings = Strings {
     images: "镜像",
     volumes: "卷",
     settings: "设置",
+    titlebar_update: "下载更新",
 
     overview_intro: "WSLc Desktop 状态、版本与资源摘要。",
     overview_engine: "引擎",

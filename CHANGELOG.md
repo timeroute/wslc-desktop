@@ -6,6 +6,8 @@
 
 ### 变更
 
+- 启动阶段不再显示主界面：SDK 连接与静默版本检查都完成后才切入主界面；期间只显示全屏加载视图（失败时仍展示详细日志与重试）。GitHub 版本检查增加 10 秒超时，避免卡住启动。
+  - The main UI is no longer shown during startup: it appears only after the SDK connects and the silent version check finishes. A full-screen loading view is shown meanwhile (failures still expose detailed logs and retry). The GitHub check now has a 10s timeout so it cannot stall startup.
 - 启动/SDK 安装弹窗默认只显示加载状态，不再平铺版本检查步骤与状态日志；后台发现 SDK 与 WSL 版本不匹配（缓存落后或 SDK 报告需更新）时才切回详细的检查步骤与日志视图。
   - The startup/SDK dialog now shows only a loading state by default instead of laying out probe steps and status logs. The detailed steps and logs return when the background detects a WSL/SDK version mismatch (stale cache or SDK-needs-update).
 
@@ -22,6 +24,8 @@
 
 ### 新增
 
+- 启动后静默检查 wslc-desktop 新版本（后台线程，界面无检查中提示）；发现新版本时在标题栏设置按钮左侧显示「下载更新」按钮，点击跳转到对应 Release 页。
+  - Silently check for a newer wslc-desktop release on startup (background thread, no visible progress). When one is found, a "Download update" button appears left of the settings button in the title bar and opens the release page.
 - 主题默认跟随系统深浅色：设置页新增「跟随系统 / 深色 / 浅色」三选一，选择写入 `prefs.json`；选中跟随系统时，系统主题变化会实时同步到界面。
   - Theme now follows the OS light/dark appearance by default. Settings offers System / Dark / Light; the choice is saved to `prefs.json` and system changes are applied live while System is selected.
 - 创建容器可填环境变量（逗号分隔 `KEY=VALUE`），通过启动进程传给容器；不写入模板，避免密钥明文落盘；因 SDK 只支持在启动进程上设置 env，需同时填写命令。
