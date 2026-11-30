@@ -6,6 +6,8 @@
 
 ### 新增
 
+- 创建容器可填环境变量（逗号分隔 `KEY=VALUE`），通过启动进程传给容器；不写入模板，避免密钥明文落盘；因 SDK 只支持在启动进程上设置 env，需同时填写命令。
+  - Container create accepts env vars (`KEY=VALUE`, comma-separated) applied to the init process. They are never saved to templates (may contain secrets), and require an explicit command because the SDK only exposes env on process settings.
 - 设置页「交流群」：展示微信号 `JavaScript2`，可一键复制；README 补充加群说明与二维码。
   - Settings → Community: WeChat ID `JavaScript2` with copy; README adds join instructions and QR.
 

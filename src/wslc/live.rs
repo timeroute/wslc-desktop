@@ -640,7 +640,15 @@ impl LiveState {
             if args.is_empty() {
                 return Err(anyhow!("command is empty"));
             }
-            builder = builder.init_process(wslc::ProcessOptions::new(args));
+            let mut process = wslc::ProcessOptions::new(args);
+            for var in &request.env {
+                process = process.env(&var.key, &var.value);
+            }
+            builder = builder.init_process(process);
+        } else if !request.env.is_empty() {
+            // The SDK only exposes env on process settings, and its Rust
+            // wrapper rejects an empty cmdline. The UI blocks this case too.
+            return Err(anyhow!("environment variables require an explicit command"));
         }
 
         let handle = builder.create().map_err(|e| anyhow!("{e}"))?;

@@ -17,7 +17,7 @@ use crate::wslc::{
 
 use super::AppView;
 use super::parsing::{
-    named_volumes_attached, parse_bind_mounts, parse_named_volumes, parse_port_mappings,
+    named_volumes_attached, parse_bind_mounts, parse_env_vars, parse_named_volumes, parse_port_mappings,
 };
 use super::state::{ConfirmAction, PullPhase};
 use super::widgets::{
@@ -50,6 +50,10 @@ impl AppView {
         self.command_input.update(cx, |state, cx| {
             state.set_value("", window, cx);
             state.set_placeholder(t.command_placeholder, window, cx);
+        });
+        self.env_input.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            state.set_placeholder(t.env_placeholder, window, cx);
         });
         self.create_auto_remove = false;
     }
@@ -298,6 +302,7 @@ impl AppView {
         } else {
             Some(command_trim.to_string())
         };
+        let env_raw = self.env_input.read(cx).value().to_string();
 
         let ports = match parse_port_mappings(&ports_raw) {
             Ok(p) => p,
@@ -321,6 +326,18 @@ impl AppView {
             }
         }
 
+        let env = match parse_env_vars(&env_raw) {
+            Ok(vars) => vars,
+            Err(err) => {
+                self.set_status(i18n::fmt1(t.parse_env_failed, "err", err), cx);
+                return;
+            }
+        };
+        if !env.is_empty() && command_opt.is_none() {
+            self.set_status(t.env_requires_command, cx);
+            return;
+        }
+
         let request = CreateContainerRequest {
             image,
             name: name_opt,
@@ -328,6 +345,7 @@ impl AppView {
             volumes,
             auto_remove: self.create_auto_remove,
             command: command_opt,
+            env,
         };
 
         let template = t.created_container;
@@ -913,6 +931,18 @@ impl AppView {
                         .gap_2()
                         .child(Label::new(t.named_volumes_label))
                         .child(Input::new(&self.named_volumes_input)),
+                )
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(Label::new(t.env_label))
+                        .child(Input::new(&self.env_input))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(t.env_hint),
+                        ),
                 )
                 .child(
                     h_flex()

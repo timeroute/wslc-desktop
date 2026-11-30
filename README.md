@@ -28,7 +28,7 @@
 | 页面 | 能力 |
 |------|------|
 | **总览**（默认） | 引擎 / SDK / 应用版本、会话 CPU·内存、容器·镜像·卷摘要 |
-| **Containers** | 创建（端口 / bind / 命名卷）；行内 Start / Stop / Restart / Logs / Inspect / Exec / Remove；catalog + `OpenContainer` 跨重启恢复 |
+| **Containers** | 创建（端口 / bind / 命名卷 / 环境变量）；行内 Start / Stop / Restart / Logs / Inspect / Exec / Remove；catalog + `OpenContainer` 跨重启恢复 |
 | **Images** | 拉取弹窗；行内创建容器 / 删除 |
 | **Volumes** | 弹窗创建（1/2/5/10 GiB）；行内删除 |
 | **设置** | 可滚动；语言、主题、关闭窗口行为、会话 CPU / 内存（下次新建会话生效）；关于（版本 / GitHub / 检查更新）；交流群（微信号） |

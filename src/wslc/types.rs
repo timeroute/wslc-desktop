@@ -61,6 +61,13 @@ pub struct VolumeMapping {
     pub named: bool,
 }
 
+/// Environment variable applied to the container's init process.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvVar {
+    pub key: String,
+    pub value: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreateContainerRequest {
     pub image: String,
@@ -70,6 +77,8 @@ pub struct CreateContainerRequest {
     pub auto_remove: bool,
     /// Extra init command line (quoted tokens OK). Empty → image ENTRYPOINT/CMD.
     pub command: Option<String>,
+    /// Env vars for the init process. Requires `command` (SDK limitation).
+    pub env: Vec<EnvVar>,
 }
 
 impl ContainerInfo {

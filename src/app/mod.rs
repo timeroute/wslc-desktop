@@ -62,6 +62,7 @@ pub struct AppView {
     bind_mounts_input: Entity<InputState>,
     named_volumes_input: Entity<InputState>,
     command_input: Entity<InputState>,
+    env_input: Entity<InputState>,
     template_name_input: Entity<InputState>,
     template_rename_input: Entity<InputState>,
     pull_input: Entity<InputState>,
@@ -130,6 +131,7 @@ impl AppView {
             cx.new(|cx| InputState::new(window, cx).placeholder(t.named_volumes_placeholder));
         let command_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.command_placeholder));
+        let env_input = cx.new(|cx| InputState::new(window, cx).placeholder(t.env_placeholder));
         let template_name_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.template_name_placeholder));
         let template_rename_input =
@@ -171,6 +173,7 @@ impl AppView {
             bind_mounts_input,
             named_volumes_input,
             command_input,
+            env_input,
             template_name_input,
             template_rename_input,
             pull_input,

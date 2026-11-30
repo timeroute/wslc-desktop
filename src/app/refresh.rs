@@ -41,6 +41,9 @@ impl AppView {
         self.command_input.update(cx, |state, cx| {
             state.set_placeholder(t.command_placeholder, window, cx);
         });
+        self.env_input.update(cx, |state, cx| {
+            state.set_placeholder(t.env_placeholder, window, cx);
+        });
         self.template_name_input.update(cx, |state, cx| {
             state.set_placeholder(t.template_name_placeholder, window, cx);
         });

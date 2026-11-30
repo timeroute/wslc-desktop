@@ -1,4 +1,4 @@
-use crate::wslc::{PortMapping, VolumeInfo, VolumeMapping};
+use crate::wslc::{EnvVar, PortMapping, VolumeInfo, VolumeMapping};
 
 pub(crate) fn parse_port_mappings(raw: &str) -> Result<Vec<PortMapping>, String> {
     let mut out = Vec::new();
@@ -75,6 +75,44 @@ fn parse_volume_specs(raw: &str, named: bool) -> Result<Vec<VolumeMapping>, Stri
 fn looks_like_windows_drive(host: &str) -> bool {
     let bytes = host.as_bytes();
     bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+/// Init-process env vars: `KEY=VALUE[,KEY2=VALUE2]`.
+///
+/// Values may contain `=`; duplicate keys keep the last value. Keys use shell
+/// naming rules so the SDK never rejects them.
+pub(crate) fn parse_env_vars(raw: &str) -> Result<Vec<EnvVar>, String> {
+    let mut out: Vec<EnvVar> = Vec::new();
+    for part in raw.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = part.split_once('=') else {
+            return Err(format!("expected KEY=VALUE, got `{part}`"));
+        };
+        let key = key.trim();
+        let bytes = key.as_bytes();
+        let valid_key = bytes
+            .first()
+            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+            && bytes
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b'_');
+        if !valid_key {
+            return Err(format!("invalid env key `{key}`"));
+        }
+        let value = value.trim().to_string();
+        if let Some(existing) = out.iter_mut().find(|v| v.key == key) {
+            existing.value = value;
+        } else {
+            out.push(EnvVar {
+                key: key.to_string(),
+                value,
+            });
+        }
+    }
+    Ok(out)
 }
 
 /// Session VHD volume names referenced by a container's mounts label.
@@ -158,5 +196,28 @@ mod tests {
             &known,
         );
         assert_eq!(names, vec!["data".to_string(), "db".to_string()]);
+    }
+
+    #[test]
+    fn parses_env_vars_last_duplicate_wins() {
+        let vars = parse_env_vars(
+            " TZ=Asia/Shanghai, APP_ENV=dev, TOKEN=a=b=c, EMPTY=, DUP=first, DUP=second",
+        )
+        .unwrap();
+        assert_eq!(vars.len(), 5);
+        assert_eq!(vars[0].key, "TZ");
+        assert_eq!(vars[0].value, "Asia/Shanghai");
+        assert_eq!(vars[2].value, "a=b=c");
+        assert_eq!(vars[3].value, "");
+        assert_eq!(vars[4].value, "second");
+    }
+
+    #[test]
+    fn rejects_bad_env_vars() {
+        assert!(parse_env_vars("NO_EQUALS").is_err());
+        assert!(parse_env_vars("=value").is_err());
+        assert!(parse_env_vars("1KEY=value").is_err());
+        assert!(parse_env_vars("BAD-KEY=value").is_err());
+        assert!(parse_env_vars("").unwrap().is_empty());
     }
 }
