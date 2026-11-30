@@ -13,7 +13,8 @@ pub enum Section {
     Containers = 1,
     Images = 2,
     Volumes = 3,
-    Settings = 4,
+    Networks = 4,
+    Settings = 5,
 }
 
 impl Section {
@@ -23,6 +24,7 @@ impl Section {
             Self::Containers => t.containers,
             Self::Images => t.images,
             Self::Volumes => t.volumes,
+            Self::Networks => t.networks,
             Self::Settings => t.settings,
         }
     }
@@ -84,6 +86,7 @@ pub(crate) enum ConfirmAction {
     },
     RemoveImage { reference: String },
     RemoveVolume { name: String },
+    RemoveNetwork { name: String },
 }
 
 impl SdkSetupPhase {
@@ -109,6 +112,7 @@ impl super::AppView {
             || self.confirm.is_some()
             || self.close_prompt_open
             || self.volume_modal_open
+            || self.network_modal_open
             || (self.create_modal_open && self.busy)
     }
 

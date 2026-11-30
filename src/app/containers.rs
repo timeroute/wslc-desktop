@@ -17,7 +17,8 @@ use crate::wslc::{
 
 use super::AppView;
 use super::parsing::{
-    named_volumes_attached, parse_bind_mounts, parse_env_vars, parse_named_volumes, parse_port_mappings,
+    named_volumes_attached, parse_bind_mounts, parse_capability_list, parse_container_networks,
+    parse_env_vars, parse_named_volumes, parse_port_mappings,
 };
 use super::state::{ConfirmAction, PullPhase};
 use super::widgets::{
@@ -54,6 +55,18 @@ impl AppView {
         self.env_input.update(cx, |state, cx| {
             state.set_value("", window, cx);
             state.set_placeholder(t.env_placeholder, window, cx);
+        });
+        for input in [&self.networks_input, &self.cap_add_input, &self.cap_drop_input] {
+            input.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+        self.networks_input.update(cx, |state, cx| {
+            state.set_placeholder(t.container_networks_placeholder, window, cx);
+        });
+        self.cap_add_input.update(cx, |state, cx| {
+            state.set_placeholder(t.cap_add_placeholder, window, cx);
+        });
+        self.cap_drop_input.update(cx, |state, cx| {
+            state.set_placeholder(t.cap_drop_placeholder, window, cx);
         });
         self.create_auto_remove = false;
     }
@@ -108,6 +121,9 @@ impl AppView {
             named_volumes: self.named_volumes_input.read(cx).value().trim().to_string(),
             auto_remove: self.create_auto_remove,
             command: self.command_input.read(cx).value().trim().to_string(),
+            networks: self.networks_input.read(cx).value().trim().to_string(),
+            capability_additions: self.cap_add_input.read(cx).value().trim().to_string(),
+            capability_drops: self.cap_drop_input.read(cx).value().trim().to_string(),
         }
     }
 
@@ -157,6 +173,9 @@ impl AppView {
         let bind_mounts = template.bind_mounts.clone();
         let named_volumes = template.named_volumes.clone();
         let command = template.command.clone();
+        let networks = template.networks.clone();
+        let cap_additions = template.capability_additions.clone();
+        let cap_drops = template.capability_drops.clone();
         self.image_input.update(cx, |state, cx| {
             state.set_value(image, window, cx);
         });
@@ -175,6 +194,9 @@ impl AppView {
         self.command_input.update(cx, |state, cx| {
             state.set_value(command, window, cx);
         });
+        self.networks_input.update(cx, |state, cx| state.set_value(networks, window, cx));
+        self.cap_add_input.update(cx, |state, cx| state.set_value(cap_additions, window, cx));
+        self.cap_drop_input.update(cx, |state, cx| state.set_value(cap_drops, window, cx));
         self.create_auto_remove = template.auto_remove;
         self.set_template_banner(
             false,
@@ -303,6 +325,9 @@ impl AppView {
             Some(command_trim.to_string())
         };
         let env_raw = self.env_input.read(cx).value().to_string();
+        let networks_raw = self.networks_input.read(cx).value().to_string();
+        let cap_add_raw = self.cap_add_input.read(cx).value().to_string();
+        let cap_drop_raw = self.cap_drop_input.read(cx).value().to_string();
 
         let ports = match parse_port_mappings(&ports_raw) {
             Ok(p) => p,
@@ -337,6 +362,27 @@ impl AppView {
             self.set_status(t.env_requires_command, cx);
             return;
         }
+        let networks = match parse_container_networks(&networks_raw) {
+            Ok(v) => v,
+            Err(err) => {
+                self.set_status(i18n::fmt1(t.parse_networks_failed, "err", err), cx);
+                return;
+            }
+        };
+        let capability_additions = match parse_capability_list(&cap_add_raw) {
+            Ok(v) => v,
+            Err(err) => {
+                self.set_status(i18n::fmt1(t.parse_capabilities_failed, "err", err), cx);
+                return;
+            }
+        };
+        let capability_drops = match parse_capability_list(&cap_drop_raw) {
+            Ok(v) => v,
+            Err(err) => {
+                self.set_status(i18n::fmt1(t.parse_capabilities_failed, "err", err), cx);
+                return;
+            }
+        };
 
         let request = CreateContainerRequest {
             image,
@@ -346,6 +392,9 @@ impl AppView {
             auto_remove: self.create_auto_remove,
             command: command_opt,
             env,
+            networks,
+            capability_additions,
+            capability_drops,
         };
 
         let template = t.created_container;
@@ -941,6 +990,30 @@ impl AppView {
                         .gap_2()
                         .child(Label::new(t.named_volumes_label))
                         .child(Input::new(&self.named_volumes_input)),
+                )
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(Label::new(t.container_networks_label))
+                        .child(Input::new(&self.networks_input))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(t.container_networks_hint),
+                        ),
+                )
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(Label::new(t.cap_add_label))
+                        .child(Input::new(&self.cap_add_input)),
+                )
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(Label::new(t.cap_drop_label))
+                        .child(Input::new(&self.cap_drop_input)),
                 )
                 .child(
                     v_flex()

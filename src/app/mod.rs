@@ -6,14 +6,15 @@ use gpui_kit::*;
 
 use crate::i18n::Locale;
 use crate::wslc::{
-    ContainerInfo, EngineStatus, ImageInfo, PullEvent, SdkSetupEvent, SessionPrefs, SetupStepState,
-    TemplateStore, ThemePref, VolumeInfo, WslcClient,
+    ContainerInfo, EngineStatus, ImageInfo, NetworkInfo, PullEvent,
+    SdkSetupEvent, SessionPrefs, SetupStepState, TemplateStore, ThemePref, VolumeInfo, WslcClient,
 };
 
 mod close;
 mod confirm;
 mod containers;
 mod images;
+mod networks;
 mod overview;
 mod parsing;
 mod poll;
@@ -50,9 +51,11 @@ pub struct AppView {
     containers: Vec<ContainerInfo>,
     images: Vec<ImageInfo>,
     volumes: Vec<VolumeInfo>,
+    networks: Vec<NetworkInfo>,
     selected_container: Option<usize>,
     selected_image: Option<usize>,
     selected_volume: Option<usize>,
+    selected_network: Option<usize>,
     show_all_containers: bool,
     busy: bool,
     /// Background result for `with_busy` (start/stop/create/…).
@@ -66,10 +69,19 @@ pub struct AppView {
     named_volumes_input: Entity<InputState>,
     command_input: Entity<InputState>,
     env_input: Entity<InputState>,
+    networks_input: Entity<InputState>,
+    cap_add_input: Entity<InputState>,
+    cap_drop_input: Entity<InputState>,
     template_name_input: Entity<InputState>,
     template_rename_input: Entity<InputState>,
     pull_input: Entity<InputState>,
     volume_input: Entity<InputState>,
+    network_name_input: Entity<InputState>,
+    network_subnet_input: Entity<InputState>,
+    network_gateway_input: Entity<InputState>,
+    host_loopback_input: Entity<InputState>,
+    network_ipv6: bool,
+    network_internal: bool,
     exec_input: Entity<InputState>,
     create_auto_remove: bool,
     templates: TemplateStore,
@@ -82,6 +94,7 @@ pub struct AppView {
     pull_modal_open: bool,
     create_modal_open: bool,
     volume_modal_open: bool,
+    network_modal_open: bool,
     logs_modal_open: bool,
     logs_title: SharedString,
     logs_text: SharedString,
@@ -140,6 +153,12 @@ impl AppView {
         let command_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.command_placeholder));
         let env_input = cx.new(|cx| InputState::new(window, cx).placeholder(t.env_placeholder));
+        let networks_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.container_networks_placeholder));
+        let cap_add_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.cap_add_placeholder));
+        let cap_drop_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.cap_drop_placeholder));
         let template_name_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.template_name_placeholder));
         let template_rename_input =
@@ -151,6 +170,12 @@ impl AppView {
         });
         let volume_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.volume_placeholder));
+        let network_name_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.network_name_placeholder));
+        let network_subnet_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.network_subnet_placeholder));
+        let network_gateway_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t.network_gateway_placeholder));
         let exec_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t.container_exec_placeholder)
@@ -170,9 +195,11 @@ impl AppView {
             containers: Vec::new(),
             images: Vec::new(),
             volumes: Vec::new(),
+            networks: Vec::new(),
             selected_container: None,
             selected_image: None,
             selected_volume: None,
+            selected_network: None,
             show_all_containers: true,
             busy: false,
             busy_rx: None,
@@ -185,10 +212,23 @@ impl AppView {
             named_volumes_input,
             command_input,
             env_input,
+            networks_input,
+            cap_add_input,
+            cap_drop_input,
             template_name_input,
             template_rename_input,
             pull_input,
             volume_input,
+            network_name_input,
+            network_subnet_input,
+            network_gateway_input,
+            host_loopback_input: cx.new(|cx| {
+                InputState::new(window, cx).default_value(
+                    session_prefs.host_loopback.clone().unwrap_or_default(),
+                )
+            }),
+            network_ipv6: false,
+            network_internal: false,
             exec_input,
             create_auto_remove: false,
             templates: TemplateStore::load(),
@@ -201,6 +241,7 @@ impl AppView {
             pull_modal_open: false,
             create_modal_open: false,
             volume_modal_open: false,
+            network_modal_open: false,
             logs_modal_open: false,
             logs_title: SharedString::default(),
             logs_text: SharedString::default(),
@@ -297,6 +338,7 @@ impl Render for AppView {
                                         }
                                         Section::Images => panel.child(self.render_images(cx)),
                                         Section::Volumes => panel.child(self.render_volumes(cx)),
+                                        Section::Networks => panel.child(self.render_networks(cx)),
                                         Section::Settings => panel.child(self.render_settings(cx)),
                                     }
                                 })),
@@ -317,6 +359,9 @@ impl Render for AppView {
             })
             .when(self.volume_modal_open, |root| {
                 root.child(self.render_volume_modal(cx))
+            })
+            .when(self.network_modal_open, |root| {
+                root.child(self.render_network_modal(cx))
             })
             .when(self.logs_modal_open, |root| {
                 root.child(self.render_logs_modal(cx))

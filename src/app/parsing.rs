@@ -1,4 +1,4 @@
-use crate::wslc::{EnvVar, PortMapping, VolumeInfo, VolumeMapping};
+use crate::wslc::{ContainerNetworkRequest, EnvVar, PortMapping, VolumeInfo, VolumeMapping};
 
 pub(crate) fn parse_port_mappings(raw: &str) -> Result<Vec<PortMapping>, String> {
     let mut out = Vec::new();
@@ -115,6 +115,65 @@ pub(crate) fn parse_env_vars(raw: &str) -> Result<Vec<EnvVar>, String> {
     Ok(out)
 }
 
+/// Container network attachments: `name|alias1;alias2|ipv4|ipv6`, comma-separated.
+pub(crate) fn parse_container_networks(raw: &str) -> Result<Vec<ContainerNetworkRequest>, String> {
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = part.split('|').map(str::trim).collect();
+        let name = fields.first().copied().unwrap_or("");
+        if name.is_empty() {
+            return Err(format!("network name is empty in `{part}`"));
+        }
+        let aliases = fields
+            .get(1)
+            .map(|s| s.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect())
+            .unwrap_or_default();
+        let ipv4 = match fields.get(2).copied().filter(|s| !s.is_empty()) {
+            Some(ip) => Some(
+                ip.parse::<std::net::Ipv4Addr>()
+                    .map_err(|_| format!("invalid IPv4 address `{ip}`"))?
+                    .to_string(),
+            ),
+            None => None,
+        };
+        let ipv6 = match fields.get(3).copied().filter(|s| !s.is_empty()) {
+            Some(ip) => Some(
+                ip.parse::<std::net::Ipv6Addr>()
+                    .map_err(|_| format!("invalid IPv6 address `{ip}`"))?
+                    .to_string(),
+            ),
+            None => None,
+        };
+        out.push(ContainerNetworkRequest {
+            name: name.to_string(),
+            aliases,
+            ipv4,
+            ipv6,
+        });
+    }
+    Ok(out)
+}
+
+/// Linux capabilities: comma-separated names, empty entries ignored.
+pub(crate) fn parse_capability_list(raw: &str) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if part.contains(|c: char| c.is_whitespace()) {
+            return Err(format!("invalid capability name `{part}`"));
+        }
+        out.push(part.to_string());
+    }
+    Ok(out)
+}
+
 /// Session VHD volume names referenced by a container's mounts label.
 ///
 /// Only names that exist in `known` are returned, so bind mounts and inspect
@@ -210,6 +269,23 @@ mod tests {
         assert_eq!(vars[2].value, "a=b=c");
         assert_eq!(vars[3].value, "");
         assert_eq!(vars[4].value, "second");
+    }
+
+    #[test]
+    fn parses_container_networks_and_capabilities() {
+        let nets = parse_container_networks("bridge, mynet|web;db|10.0.0.5|fd00::1").unwrap();
+        assert_eq!(nets.len(), 2);
+        assert_eq!(nets[0].name, "bridge");
+        assert!(nets[0].aliases.is_empty());
+        assert_eq!(nets[1].aliases, vec!["web", "db"]);
+        assert_eq!(nets[1].ipv4.as_deref(), Some("10.0.0.5"));
+        assert_eq!(nets[1].ipv6.as_deref(), Some("fd00::1"));
+        assert!(parse_container_networks("|web").is_err());
+        assert!(parse_container_networks("n||bad-ip").is_err());
+
+        let caps = parse_capability_list("NET_ADMIN, SYS_TIME,,").unwrap();
+        assert_eq!(caps, vec!["NET_ADMIN", "SYS_TIME"]);
+        assert!(parse_capability_list("NET ADMIN").is_err());
     }
 
     #[test]

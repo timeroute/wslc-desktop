@@ -470,6 +470,43 @@ impl WslcClient {
         }
     }
 
+    pub fn list_networks(&self) -> Result<Vec<NetworkInfo>> {
+        match &self.inner.backend {
+            #[cfg(windows)]
+            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::ListNetworks { reply }),
+            #[cfg(not(windows))]
+            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
+        }
+    }
+
+    pub fn create_network(&self, request: CreateNetworkRequest) -> Result<NetworkInfo> {
+        match &self.inner.backend {
+            #[cfg(windows)]
+            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::CreateNetwork {
+                request,
+                reply,
+            }),
+            #[cfg(not(windows))]
+            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
+        }
+    }
+
+    pub fn remove_network(&self, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(anyhow!("network name is empty"));
+        }
+        match &self.inner.backend {
+            #[cfg(windows)]
+            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::RemoveNetwork {
+                name: name.to_string(),
+                reply,
+            }),
+            #[cfg(not(windows))]
+            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
+        }
+    }
+
     pub fn create_volume(&self, name: &str, size_bytes: u64) -> Result<()> {
         let name = name.trim();
         if name.is_empty() {

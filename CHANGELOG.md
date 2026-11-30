@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-30
+
+### 变更
+
+- 升级 `wslc-rs` fork 到 `530a1c6`，适配 WSLC SDK 3.0.5（新增网络、capabilities、host loopback 等 API）。SDK 最低版本提升到 3.0.5，避免旧 DLL 缺少绑定所需的导出；缓存匹配与 NuGet 选择同步调整。
+  - Update the `wslc-rs` fork to `530a1c6` for WSLC SDK 3.0.5 (network, capabilities, host loopback APIs). Minimum SDK version is now 3.0.5 so older DLLs missing required exports are not used; cache/version selection updated accordingly.
+- 接入新增 API：新增 Networks 页面（列出 / 创建 / 删除会话网络，支持 IPv4 子网、网关、IPv6、内部网络）；创建容器可填写网络挂载（别名、静态 IPv4/IPv6）与 capabilities 增删；设置页可配置会话主机回环。模板兼容旧 JSON（新字段均为可选）。
+  - Expose the new APIs: a Networks page (list/create/delete session networks), network attachments (aliases, static IPs) and Linux capabilities on the create-container form, and a host-loopback setting. Templates stay backward compatible.
+
 ## [0.1.4] - 2026-11-30
 
 ### 变更
@@ -114,7 +123,8 @@
 - 容器日志走 [`timeroute/wslc-rs`](https://github.com/timeroute/wslc-rs) 的 `LogsOptions`（`wslc --session wslc-desktop container logs`）。
   - Container logs use the `wslc-rs` fork rather than a separate CLI path.
 
-[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/timeroute/wslc-desktop/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/timeroute/wslc-desktop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/timeroute/wslc-desktop/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/timeroute/wslc-desktop/compare/v0.1.1...v0.1.2

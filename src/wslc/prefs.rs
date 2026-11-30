@@ -41,6 +41,9 @@ pub struct SessionPrefs {
     pub close_behavior: CloseBehavior,
     #[serde(default)]
     pub theme: ThemePref,
+    /// Session host loopback name. Applied when a new session is created.
+    #[serde(default)]
+    pub host_loopback: Option<String>,
 }
 
 impl Default for SessionPrefs {
@@ -50,6 +53,7 @@ impl Default for SessionPrefs {
             memory_mb: DEFAULT_MEMORY_MB,
             close_behavior: CloseBehavior::Ask,
             theme: ThemePref::System,
+            host_loopback: None,
         }
     }
 }
@@ -101,6 +105,7 @@ mod tests {
             memory_mb: 4096,
             close_behavior: CloseBehavior::MinimizeToTray,
             theme: ThemePref::Dark,
+            host_loopback: Some("localhost".into()),
         };
         let bytes = serde_json::to_vec(&p).unwrap();
         let back: SessionPrefs = serde_json::from_slice(&bytes).unwrap();
@@ -113,5 +118,6 @@ mod tests {
         let back: SessionPrefs = serde_json::from_slice(json).unwrap();
         assert_eq!(back.close_behavior, CloseBehavior::Ask);
         assert_eq!(back.theme, ThemePref::System);
+        assert_eq!(back.host_loopback, None);
     }
 }

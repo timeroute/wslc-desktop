@@ -104,6 +104,13 @@ impl AppView {
                                 this.section = Section::Volumes;
                                 cx.notify();
                             })),
+                        SidebarMenuItem::new(t.networks)
+                            .icon(IconName::Network)
+                            .active(self.section == Section::Networks)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.section = Section::Networks;
+                                cx.notify();
+                            })),
                     ]),
                 ),
             )

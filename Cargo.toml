@@ -1,6 +1,6 @@
 [package]
 name = "wslc-desktop"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Lightweight desktop manager for Windows WSL Containers (WSLc)"
 license = "Apache-2.0"
@@ -38,7 +38,7 @@ ureq = { version = "2.12", default-features = true, features = ["json"] }
 # Own fork of wslc-rs (OpenContainer / Logs / named volumes / extra SDK exports).
 # Bump `rev` after pushing patches to https://github.com/timeroute/wslc-rs .
 # Prefer git over vendor so desktop tracks the fork tip without copying the tree.
-wslc = { git = "https://github.com/timeroute/wslc-rs", rev = "9fbcd72f6967f79d0dc805648120eaec77364a2e" }
+wslc = { git = "https://github.com/timeroute/wslc-rs", rev = "530a1c6417b935315b892e48c486b2bab21df1e7" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 gpui-tray = { version = "0.1", default-features = false, features = ["gpui-kit", "menu-state"] }
 windows-sys = { version = "0.61", features = [

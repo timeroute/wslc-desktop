@@ -104,6 +104,13 @@ impl AppView {
                     Ok(i18n::fmt1(template, "name", &name))
                 });
             }
+            ConfirmAction::RemoveNetwork { name } => {
+                let template = self.t().removed;
+                self.with_busy(cx, move |client| {
+                    client.remove_network(&name)?;
+                    Ok(i18n::fmt1(template, "name", &name))
+                });
+            }
         }
     }
 
@@ -141,6 +148,9 @@ impl AppView {
             }
             ConfirmAction::RemoveVolume { name } => {
                 (i18n::fmt1(t.confirm_remove_volume, "name", name), None)
+            }
+            ConfirmAction::RemoveNetwork { name } => {
+                (i18n::fmt1(t.confirm_remove_network, "name", name), None)
             }
         };
 

@@ -44,6 +44,12 @@ pub struct ContainerTemplate {
     pub auto_remove: bool,
     #[serde(default)]
     pub command: String,
+    #[serde(default)]
+    pub networks: String,
+    #[serde(default)]
+    pub capability_additions: String,
+    #[serde(default)]
+    pub capability_drops: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -168,6 +174,9 @@ mod tests {
             named_volumes: "data:/data".into(),
             auto_remove: true,
             command: "nginx -g 'daemon off;'".into(),
+            networks: "bridge".into(),
+            capability_additions: "NET_ADMIN".into(),
+            capability_drops: String::new(),
         }
     }
 

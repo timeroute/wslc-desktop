@@ -4,7 +4,9 @@ use std::time::Duration;
 use gpui_kit::component::{
     ActiveTheme, Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
-    h_flex, v_flex,
+    h_flex,
+    input::Input,
+    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -29,6 +31,12 @@ impl AppView {
     fn copy_wechat_id(&mut self, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(WECHAT_ID.to_string()));
         self.set_status(self.t().settings_community_copied, cx);
+    }
+
+    fn save_host_loopback(&mut self, cx: &mut Context<Self>) {
+        let value = self.host_loopback_input.read(cx).value().trim().to_string();
+        self.session_prefs.host_loopback = if value.is_empty() { None } else { Some(value) };
+        self.save_session_prefs(cx);
     }
 
     pub(crate) fn save_session_prefs(&mut self, cx: &mut Context<Self>) {
@@ -349,6 +357,27 @@ impl AppView {
                                             .into_any_element()
                                     },
                                 )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(t.host_loopback_label),
+                            )
+                            .child(Input::new(&self.host_loopback_input))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(t.host_loopback_hint),
+                            )
+                            .child(
+                                Button::new("host-loopback-save")
+                                    .small()
+                                    .label(t.template_save_confirm)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.save_host_loopback(cx);
+                                    })),
                             )
                             .child(
                                 div()

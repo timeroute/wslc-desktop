@@ -35,6 +35,14 @@ pub const MIN_WSL_VERSION: SemVer = SemVer {
     patch: 3,
 };
 
+/// Oldest SDK that exports everything the `wslc-rs` bindings load eagerly.
+/// Must stay in sync with `wslc::TESTED_WSLC_SDK_VERSION` (currently 3.0.5).
+pub const MIN_SDK_VERSION: SemVer = SemVer {
+    major: 3,
+    minor: 0,
+    patch: 5,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum WslVersionVerdict {
@@ -75,13 +83,20 @@ pub fn pick_nuget_version(host: &str, available: &[String]) -> Option<String> {
     }
     parsed.sort_by(|a, b| a.0.cmp(&b.0));
 
+    // An exact host match below MIN_SDK_VERSION would miss symbols that
+    // `Sdk::load` requires, so prefer the oldest usable version instead.
+    let usable: Vec<(SemVer, String)> = parsed
+        .iter()
+        .filter(|(sv, _)| *sv >= MIN_SDK_VERSION)
+        .map(|(sv, v)| (*sv, (*v).clone()))
+        .collect();
     if let Some(h) = SemVer::parse(host) {
-        if let Some((_, v)) = parsed.iter().find(|(sv, _)| *sv == h) {
-            return Some((*v).clone());
+        if let Some((_, v)) = usable.iter().find(|(sv, _)| sv.major == h.major) {
+            return Some(v.clone());
         }
-        if let Some((_, v)) = parsed.iter().rev().find(|(sv, _)| sv.major == h.major) {
-            return Some((*v).clone());
-        }
+    }
+    if let Some((_, v)) = usable.first() {
+        return Some(v.clone());
     }
     parsed.last().map(|(_, v)| (*v).clone())
 }
@@ -92,11 +107,14 @@ pub fn pick_nuget_version(host: &str, available: &[String]) -> Option<String> {
 /// the user forces Retry.
 #[cfg_attr(not(windows), allow(dead_code))] // used from `sdk_cache` on Windows
 pub fn cache_compatible(host: &str, nuget_version: &str) -> bool {
-    let Some(host_ver) = SemVer::parse(host) else {
-        return true;
-    };
     let Some(nuget_ver) = SemVer::parse(nuget_version) else {
         return false;
+    };
+    if nuget_ver < MIN_SDK_VERSION {
+        return false;
+    }
+    let Some(host_ver) = SemVer::parse(host) else {
+        return true;
     };
     nuget_ver.major >= host_ver.major
 }
@@ -137,40 +155,33 @@ mod tests {
     }
 
     #[test]
-    fn picks_exact_same_major_or_latest() {
-        let available = vec!["2.9.3".into(), "2.9.9".into(), "3.0.1".into()];
-        assert_eq!(
-            pick_nuget_version("2.9.9", &available).as_deref(),
-            Some("2.9.9")
-        );
-        assert_eq!(
-            pick_nuget_version("2.9.5", &available).as_deref(),
-            Some("2.9.9")
-        );
-        assert_eq!(
-            pick_nuget_version("3.0.0", &available).as_deref(),
-            Some("3.0.1")
-        );
-        assert_eq!(
-            pick_nuget_version("3.0.1.0", &available).as_deref(),
-            Some("3.0.1")
-        );
-        assert_eq!(
-            pick_nuget_version("4.0.0", &available).as_deref(),
-            Some("3.0.1")
-        );
-        assert_eq!(
-            pick_nuget_version("unknown", &available).as_deref(),
-            Some("3.0.1")
-        );
+    fn picks_oldest_sdk_with_required_exports() {
+        let available = vec![
+            "2.9.3".into(),
+            "2.9.9".into(),
+            "3.0.1".into(),
+            "3.0.5".into(),
+        ];
+        for host in ["2.9.9", "3.0.1", "3.0.5", "4.0.0", "unknown"] {
+            assert_eq!(
+                pick_nuget_version(host, &available).as_deref(),
+                Some("3.0.5"),
+                "host {host}"
+            );
+        }
+        // Fallback when no published version satisfies the minimum.
+        let old = vec!["2.9.3".into(), "3.0.1".into()];
+        assert_eq!(pick_nuget_version("3.0.1", &old).as_deref(), Some("3.0.1"));
     }
 
     #[test]
-    fn cache_compatible_by_major() {
-        assert!(cache_compatible("unknown", "3.0.1"));
-        assert!(cache_compatible("2.9.3", "2.9.9"));
-        assert!(cache_compatible("2.9.5", "3.0.1"));
-        assert!(cache_compatible("3.0.1", "3.0.1"));
+    fn cache_requires_min_sdk_version() {
+        assert!(!cache_compatible("unknown", "3.0.1"));
+        assert!(!cache_compatible("2.9.3", "2.9.9"));
+        assert!(!cache_compatible("2.9.5", "3.0.1"));
+        assert!(!cache_compatible("3.0.1", "3.0.1"));
+        assert!(cache_compatible("3.0.1", "3.0.5"));
+        assert!(cache_compatible("2.9.3", "3.0.5"));
         assert!(!cache_compatible("3.0.1", "2.9.9"));
         assert!(!cache_compatible("3.0.0", "not-a-version"));
     }

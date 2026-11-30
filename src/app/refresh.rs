@@ -53,6 +53,15 @@ impl AppView {
         self.env_input.update(cx, |state, cx| {
             state.set_placeholder(t.env_placeholder, window, cx);
         });
+        self.networks_input.update(cx, |state, cx| {
+            state.set_placeholder(t.container_networks_placeholder, window, cx);
+        });
+        self.cap_add_input.update(cx, |state, cx| {
+            state.set_placeholder(t.cap_add_placeholder, window, cx);
+        });
+        self.cap_drop_input.update(cx, |state, cx| {
+            state.set_placeholder(t.cap_drop_placeholder, window, cx);
+        });
         self.template_name_input.update(cx, |state, cx| {
             state.set_placeholder(t.template_name_placeholder, window, cx);
         });
@@ -62,6 +71,18 @@ impl AppView {
         self.template_banner = None;
         self.volume_input.update(cx, |state, cx| {
             state.set_placeholder(t.volume_placeholder, window, cx);
+        });
+        self.network_name_input.update(cx, |state, cx| {
+            state.set_placeholder(t.network_name_placeholder, window, cx);
+        });
+        self.network_subnet_input.update(cx, |state, cx| {
+            state.set_placeholder(t.network_subnet_placeholder, window, cx);
+        });
+        self.network_gateway_input.update(cx, |state, cx| {
+            state.set_placeholder(t.network_gateway_placeholder, window, cx);
+        });
+        self.host_loopback_input.update(cx, |state, cx| {
+            state.set_placeholder(t.host_loopback_placeholder, window, cx);
         });
         self.exec_input.update(cx, |state, cx| {
             state.set_placeholder(t.container_exec_placeholder, window, cx);
@@ -222,6 +243,21 @@ impl AppView {
             Err(err) => {
                 ok = false;
                 self.status_line = i18n::fmt1(t.list_volumes_failed, "err", err.to_string()).into();
+            }
+        }
+        match client.list_networks() {
+            Ok(rows) => {
+                self.networks = rows;
+                if self
+                    .selected_network
+                    .is_some_and(|i| i >= self.networks.len())
+                {
+                    self.selected_network = None;
+                }
+            }
+            Err(err) => {
+                ok = false;
+                self.status_line = i18n::fmt1(t.list_networks_failed, "err", err.to_string()).into();
             }
         }
         if ok {

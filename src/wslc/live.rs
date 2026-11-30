@@ -12,8 +12,8 @@ use super::catalog::{Catalog, PersistedContainer};
 use super::errors::is_already_exists_error;
 use super::prefs::SessionPrefs;
 use super::{
-    split_ref, BackendKind, ContainerInfo, CreateContainerRequest, EngineStatus, ImageInfo,
-    PortMapping, PullEvent, VolumeInfo, VolumeMapping,
+    split_ref, BackendKind, ContainerInfo, CreateContainerRequest, CreateNetworkRequest,
+    EngineStatus, ImageInfo, NetworkInfo, PortMapping, PullEvent, VolumeInfo, VolumeMapping,
 };
 
 const SESSION_NAME: &str = "wslc-desktop";
@@ -31,6 +31,17 @@ pub enum Cmd {
     },
     ListVolumes {
         reply: Sender<Result<Vec<VolumeInfo>>>,
+    },
+    ListNetworks {
+        reply: Sender<Result<Vec<NetworkInfo>>>,
+    },
+    CreateNetwork {
+        request: CreateNetworkRequest,
+        reply: Sender<Result<NetworkInfo>>,
+    },
+    RemoveNetwork {
+        name: String,
+        reply: Sender<Result<()>>,
     },
     StartContainer {
         key: String,
@@ -324,11 +335,13 @@ impl LiveState {
         std::fs::create_dir_all(&path)
             .map_err(|e| anyhow!("failed to create session storage {}: {e}", path.display()))?;
 
-        let session = wslc::Session::builder(SESSION_NAME, path)
+        let mut builder = wslc::Session::builder(SESSION_NAME, path)
             .cpu_count(prefs.cpu_count)
-            .memory_mb(prefs.memory_mb)
-            .start()
-            .map_err(|e| anyhow!("{e}"))?;
+            .memory_mb(prefs.memory_mb);
+        if let Some(host) = prefs.host_loopback.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            builder = builder.host_loopback(host);
+        }
+        let session = builder.start().map_err(|e| anyhow!("{e}"))?;
 
         let mut state = Self {
             session,
@@ -611,6 +624,28 @@ impl LiveState {
         for port in &request.ports {
             builder = builder.port(port.host, port.container);
         }
+        for net in &request.networks {
+            let mut attachment = wslc::ContainerNetwork::new(&net.name)
+                .aliases(net.aliases.iter().map(String::as_str));
+            if let Some(ip) = &net.ipv4 {
+                attachment = attachment.ipv4_address(
+                    ip.parse().map_err(|e| anyhow!("invalid IPv4 address `{ip}`: {e}"))?,
+                );
+            }
+            if let Some(ip) = &net.ipv6 {
+                attachment = attachment.ipv6_address(
+                    ip.parse().map_err(|e| anyhow!("invalid IPv6 address `{ip}`: {e}"))?,
+                );
+            }
+            builder = builder.network(attachment);
+        }
+        for cap in &request.capability_additions {
+            builder = builder.capability_addition(cap);
+        }
+        for cap in &request.capability_drops {
+            builder = builder.capability_drop(cap);
+        }
+
         for vol in &request.volumes {
             builder = if vol.named {
                 if vol.read_only {
@@ -678,6 +713,83 @@ impl LiveState {
         });
         let _ = self.persist_catalog();
         Ok(name)
+    }
+
+    fn map_network(info: wslc::NetworkInfo) -> NetworkInfo {
+        fn net_str(addr: Option<impl std::fmt::Display>, prefix: u8) -> String {
+            match addr {
+                Some(addr) if prefix > 0 => format!("{addr}/{prefix}"),
+                Some(addr) => addr.to_string(),
+                None => "—".into(),
+            }
+        }
+        let raw_flags = format!("{:?}", info.flags);
+        let flags = raw_flags
+            .strip_prefix("NetworkFlags(")
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or(&raw_flags)
+            .to_string();
+        NetworkInfo {
+            id: info.id,
+            name: info.name,
+            driver: info.driver,
+            created: format_unix_time(info.created_unix_time as u64),
+            flags,
+            subnet: net_str(info.ipv4_subnet, info.ipv4_prefix_length),
+            gateway: net_str(info.ipv4_gateway, 0),
+        }
+    }
+
+    fn list_networks(&self) -> Result<Vec<NetworkInfo>> {
+        self.session
+            .list_networks()
+            .map(|rows| rows.into_iter().map(Self::map_network).collect())
+            .map_err(|e| anyhow!("{e}"))
+    }
+
+    fn create_network(&self, request: CreateNetworkRequest) -> Result<NetworkInfo> {
+        let name = request.name.trim();
+        if name.is_empty() {
+            return Err(anyhow!("network name is empty"));
+        }
+        let mut settings = wslc::NetworkSettings::new(name)
+            .ipv6(request.ipv6)
+            .internal(request.internal);
+        if !request.ipv4_subnet.trim().is_empty() {
+            let (addr, prefix) = request
+                .ipv4_subnet
+                .trim()
+                .split_once('/')
+                .ok_or_else(|| anyhow!("expected IPv4 subnet a.b.c.d/prefix"))?;
+            let addr: std::net::Ipv4Addr = addr
+                .trim()
+                .parse()
+                .map_err(|e| anyhow!("invalid IPv4 subnet: {e}"))?;
+            let prefix: u8 = prefix
+                .trim()
+                .parse()
+                .map_err(|e| anyhow!("invalid IPv4 prefix: {e}"))?;
+            settings = settings.ipv4_subnet(prefix, addr);
+        }
+        if !request.ipv4_gateway.trim().is_empty() {
+            let gateway: std::net::Ipv4Addr = request
+                .ipv4_gateway
+                .trim()
+                .parse()
+                .map_err(|e| anyhow!("invalid IPv4 gateway: {e}"))?;
+            settings = settings.ipv4_gateway(gateway);
+        }
+        let info = self
+            .session
+            .create_network(settings)
+            .map_err(|e| anyhow!("{e}"))?;
+        Ok(Self::map_network(info))
+    }
+
+    fn remove_network(&self, name: &str) -> Result<()> {
+        self.session
+            .delete_network(name)
+            .map_err(|e| anyhow!("{e}"))
     }
 
     fn create_volume(&mut self, name: &str, size_bytes: u64) -> Result<()> {
@@ -936,6 +1048,15 @@ fn live_worker(mut state: LiveState, rx: mpsc::Receiver<Cmd>) {
             }
             Cmd::ListVolumes { reply } => {
                 let _ = reply.send(state.list_volumes());
+            }
+            Cmd::ListNetworks { reply } => {
+                let _ = reply.send(state.list_networks());
+            }
+            Cmd::CreateNetwork { request, reply } => {
+                let _ = reply.send(state.create_network(request));
+            }
+            Cmd::RemoveNetwork { name, reply } => {
+                let _ = reply.send(state.remove_network(&name));
             }
             Cmd::StartContainer { key, reply } => {
                 let _ = reply.send(state.start_container(&key));

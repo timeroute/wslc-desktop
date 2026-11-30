@@ -45,6 +45,39 @@ pub struct ContainerInfo {
     pub created: String,
 }
 
+/// Session network shown on the Networks page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkInfo {
+    pub id: String,
+    pub name: String,
+    pub driver: String,
+    pub created: String,
+    pub flags: String,
+    pub subnet: String,
+    pub gateway: String,
+}
+
+/// Inputs for creating a session network.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreateNetworkRequest {
+    pub name: String,
+    pub ipv6: bool,
+    pub internal: bool,
+    /// IPv4 subnet in `a.b.c.d/prefix` form (empty for SDK default).
+    pub ipv4_subnet: String,
+    /// Optional IPv4 gateway address.
+    pub ipv4_gateway: String,
+}
+
+/// A container's attachment to a (possibly user-defined) network.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContainerNetworkRequest {
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub ipv4: Option<String>,
+    pub ipv6: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortMapping {
     pub host: u16,
@@ -79,6 +112,10 @@ pub struct CreateContainerRequest {
     pub command: Option<String>,
     /// Env vars for the init process. Requires `command` (SDK limitation).
     pub env: Vec<EnvVar>,
+    /// Networks to attach; first entry is the primary network.
+    pub networks: Vec<ContainerNetworkRequest>,
+    pub capability_additions: Vec<String>,
+    pub capability_drops: Vec<String>,
 }
 
 impl ContainerInfo {
