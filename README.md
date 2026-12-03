@@ -1,115 +1,117 @@
 # WSLc Desktop
 
-面向 Windows **WSL Containers（WSLc）** 的轻量级桌面管理器，基于 [GPUI Kit](https://gpui-kit.com) 构建。
+[简体中文](README.zh-CN.md)
 
-网站：<https://timeroute.github.io/wslc-desktop-website/>
+A lightweight desktop manager for Windows **WSL Containers (WSLc)**, built on [GPUI Kit](https://gpui-kit.com).
 
-下载：[Releases](https://github.com/timeroute/wslc-desktop/releases) 中的 `WSLc.Desktop-<version>-x86_64.msi`。
+Website: <https://timeroute.github.io/wslc-desktop-website/>
 
-| 主题 | 主界面 | 容器界面 | 镜像拉取 |
+Download: `WSLc.Desktop-<version>-x86_64.msi` from [Releases](https://github.com/timeroute/wslc-desktop/releases).
+
+| Theme | Main | Containers | Image pull |
 |------|--------|----------|----------|
-| 浅色 | ![主界面（浅色）](docs/screenshots/main-light.png) | ![容器界面（浅色）](docs/screenshots/container-light.png) | ![镜像拉取（浅色）](docs/screenshots/pull-light.png) |
-| 深色 | ![主界面（深色）](docs/screenshots/main-dark.png) | ![容器界面（深色）](docs/screenshots/container-dark.png) | ![镜像拉取（深色）](docs/screenshots/pull-dark.png) |
+| Light | ![Main (light)](docs/screenshots/main-light.png) | ![Containers (light)](docs/screenshots/container-light.png) | ![Image pull (light)](docs/screenshots/pull-light.png) |
+| Dark | ![Main (dark)](docs/screenshots/main-dark.png) | ![Containers (dark)](docs/screenshots/container-dark.png) | ![Image pull (dark)](docs/screenshots/pull-dark.png) |
 
-用独立会话 `wslc-desktop`（`%LOCALAPPDATA%\WSLcDesktop\`）管理容器、镜像与 VHD 卷，与默认 `wslc` CLI 会话隔离。Rust 绑定使用自维护 fork [`timeroute/wslc-rs`](https://github.com/timeroute/wslc-rs)（OpenContainer / Logs / named volumes）。MSI **不捆绑** `wslcsdk.dll`：首次启动以阻塞弹窗安装/更新 SDK，之后复用 `%LOCALAPPDATA%\WSLcDesktop\sdk\` 缓存（仅在版本不兼容或手动重试时再下载）。启动门禁只读注册表 `Lxss\Msi\Version`（与 WSL 一致），SDK 连上后版本来自 `Service::version()`。同一用户会话只允许一个实例。
+It manages containers, images, and VHD volumes in a dedicated session `wslc-desktop` (`%LOCALAPPDATA%\WSLcDesktop\`), isolated from the default `wslc` CLI session. The Rust bindings use our own fork, [`timeroute/wslc-rs`](https://github.com/timeroute/wslc-rs) (OpenContainer / Logs / named volumes). The MSI **does not bundle** `wslcsdk.dll`. On first launch, a blocking dialog installs or updates the SDK; afterwards the cache in `%LOCALAPPDATA%\WSLcDesktop\sdk\` is reused (it is only downloaded again when the version is incompatible or retry is triggered manually). The startup gate reads only the registry value `Lxss\Msi\Version` (consistent with WSL); once the SDK connects, the version comes from `Service::version()`. Only one instance is allowed per user session.
 
-## 安装（推荐）
+## Installation (recommended)
 
-1. 打开 [Releases](https://github.com/timeroute/wslc-desktop/releases)
-2. 下载最新 `WSLc.Desktop-<version>-x86_64.msi` 并安装
-3. 确保本机 [WSL 2.9.3+](https://learn.microsoft.com/windows/wsl/install)（`wsl --update`）
-4. 首次启动按提示完成 SDK 安装；之后即可拉取镜像、创建容器
+1. Open [Releases](https://github.com/timeroute/wslc-desktop/releases)
+2. Download the latest `WSLc.Desktop-<version>-x86_64.msi` and install it
+3. Make sure [WSL 2.9.3+](https://learn.microsoft.com/windows/wsl/install) is installed (`wsl --update`)
+4. On first launch, follow the prompts to complete the SDK installation; after that you can pull images and create containers
 
-同版本 MSI 会覆盖旧安装（固定 `UpgradeCode` + `AllowSameVersionUpgrades`）。若「应用和功能」里已有重复条目，先卸干净再装新包。
+An MSI of the same version overwrites the existing installation (fixed `UpgradeCode` + `AllowSameVersionUpgrades`). If duplicate entries appear under "Apps & features", uninstall them all before installing the new package.
 
-需要 VC++ 运行库时，安装 [VC++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)。
+If the VC++ runtime is required, install the [VC++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
-## 功能
+## Features
 
-| 页面 | 能力 |
+| Page | Capabilities |
 |------|------|
-| **总览**（默认） | 引擎 / SDK / 应用版本、会话 CPU·内存、容器·镜像·卷摘要 |
-| **Containers** | 创建（端口 / bind / 命名卷 / 环境变量）；行内 Start / Stop / Restart / Logs / Inspect / Exec / Remove；catalog + `OpenContainer` 跨重启恢复 |
-| **Images** | 拉取弹窗；行内创建容器 / 删除 |
-| **Volumes** | 弹窗创建（1/2/5/10 GiB）；行内删除 |
-| **Networks** | 列出 / 创建 / 删除会话网络（IPv4 子网、网关、IPv6、内部网络）；容器可挂载网络并指定别名、静态 IP 与 capabilities |
-| **设置** | 可滚动；语言、主题、关闭窗口行为、会话 CPU / 内存、主机回环（下次新建会话生效）；关于（版本 / GitHub / 检查更新）；交流群（微信号） |
+| **Overview** (default) | Engine / SDK / app versions, session CPU and memory, container, image, and volume summary |
+| **Containers** | Create (ports / bind mounts / named volumes / environment variables); inline Start / Stop / Restart / Logs / Inspect / Exec / Remove; catalog + `OpenContainer` restores state across restarts |
+| **Images** | Pull dialog; inline create container / delete |
+| **Volumes** | Create dialog (1 / 2 / 5 / 10 GiB); inline delete |
+| **Networks** | List / create / delete session networks (IPv4 subnet, gateway, IPv6, internal networks); containers can attach networks with aliases, static IPs, and capabilities |
+| **Settings** | Scrollable; language, theme, close-window behavior, session CPU / memory, host loopback (takes effect when a new session is created); About (version / GitHub / check for updates); Community (WeChat ID) |
 
-Logs 走 fork 的 `LogsOptions`（底层 `wslc --session wslc-desktop container logs`）。关闭窗口可最小化到托盘（容器继续运行），或退出并停止运行中的容器；删除容器时命名卷需单独确认。会话本身不会在退出时 `terminate`，便于下次重连。
+Logs use the fork's `LogsOptions` (under the hood, `wslc --session wslc-desktop container logs`). Closing the window can minimize the app to the tray (containers keep running), or quit and stop running containers. Deleting a container asks for separate confirmation before removing its named volumes. The session itself is not `terminate`d on exit, so it can be reconnected next time.
 
-## 从源码构建
+## Building from source
 
-**要求：** Windows 10/11 x64 · WSL 2.9.3+ · Rust stable-MSVC · VS 2022 C++ + Windows SDK + CMake
+**Requirements:** Windows 10/11 x64 · WSL 2.9.3+ · Rust stable-MSVC · VS 2022 C++ + Windows SDK + CMake
 
 ```powershell
 wsl --update
 rustup default stable-x86_64-pc-windows-msvc
-cargo run                 # 开发
-cargo build --release     # 发布二进制
+cargo run                 # development
+cargo build --release     # release binary
 cargo test
 ```
 
-### 打 MSI
+### Building the MSI
 
-另需 [WiX Toolset 3.14+](https://wixtoolset.org/) 与 `cargo install cargo-wix`：
+Additionally requires [WiX Toolset 3.14+](https://wixtoolset.org/) and `cargo install cargo-wix`:
 
 ```powershell
 cargo wix
-# 产物：target\wix\WSLc.Desktop-<version>-x86_64.msi
-# 当前 0.1.5：WSLc.Desktop-0.1.5-x86_64.msi
+# Output: target\wix\WSLc.Desktop-<version>-x86_64.msi
+# Current 0.1.5: WSLc.Desktop-0.1.5-x86_64.msi
 ```
 
-可选：`cargo wix --no-build`（已有 release 产物时）、`cargo wix --sign`（需 `signtool`）。
+Optional: `cargo wix --no-build` (when a release artifact already exists), `cargo wix --sign` (requires `signtool`).
 
-### 发布到 GitHub Release
+### Publishing to GitHub Release
 
-打 `v*` tag 会触发 [Windows MSI](.github/workflows/windows-msi.yml) 工作流：构建 MSI 并创建 Release 挂载安装包。
+Pushing a `v*` tag triggers the [Windows MSI](.github/workflows/windows-msi.yml) workflow, which builds the MSI and creates a Release with the installer attached.
 
 ```powershell
-# 版本与 Cargo.toml 对齐，例如 0.1.5 → v0.1.5
+# Keep the version aligned with Cargo.toml, e.g. 0.1.5 → v0.1.5
 git tag v0.1.5
 git push origin v0.1.5
 ```
 
-也可：push / PR 到 `main` 仅上传 artifact；或 Actions → **Windows MSI** → **Run workflow**。
+Alternatively, a push or PR to `main` only uploads the artifact, or you can run **Windows MSI** → **Run workflow** from Actions.
 
-## 依赖 `wslc-rs` fork
+## Depending on the `wslc-rs` fork
 
 ```toml
 [target.'cfg(windows)'.dependencies]
 wslc = { git = "https://github.com/timeroute/wslc-rs", rev = "<commit>" }
 ```
 
-在 fork 打补丁并 push 后，更新这里的 `rev`，再 `cargo build` / 提交 `Cargo.lock`。可用 `WSLC_CLI_PATH` 覆盖日志用的 `wslc.exe`。
+After patching the fork and pushing, update `rev` here, then run `cargo build` and commit `Cargo.lock`. You can set `WSLC_CLI_PATH` to override the `wslc.exe` used for logs.
 
-## 架构
+## Architecture
 
 ```text
 UI (GPUI Kit)
-  ├─ SDK 安装弹窗 → NuGet 缓存 wslcsdk.dll
-  ├─ Session "wslc-desktop"（与 CLI 隔离，退出不 terminate）
-  └─ 拉取 / 创建 / 日志 → 阻塞弹窗或行内操作
+  ├─ SDK install dialog → NuGet cache wslcsdk.dll
+  ├─ Session "wslc-desktop" (isolated from the CLI, not terminated on exit)
+  └─ Pull / create / logs → blocking dialog or inline action
 ```
 
-| 资源 | 持久化 |
-|------|--------|
+| Resource | Persistence |
+|------|------|
 | Containers | `%LOCALAPPDATA%\WSLcDesktop\catalog.json` + `OpenContainer` |
 | Volumes | catalog |
-| 会话 prefs | `%LOCALAPPDATA%\WSLcDesktop\prefs.json` |
+| Session preferences | `%LOCALAPPDATA%\WSLcDesktop\prefs.json` |
 
 ```text
 .github/workflows/   Windows MSI CI / Release
-wix/                 MSI 快捷方式与图标
-src/app/             界面（overview / containers / images / volumes / settings）
-src/wslc/            SDK 封装与 Live 会话
+wix/                 MSI shortcuts and icon
+src/app/             UI (overview / containers / images / volumes / settings)
+src/wslc/            SDK wrapper and live session
 ```
 
-## 交流群
+## Community
 
-添加微信 **JavaScript2**（备注「WSLc」）即可入群，也可扫码加好友。
+Add WeChat **JavaScript2** (note: "WSLc") to join the group, or scan the QR code to add as a friend.
 
-<img src="docs/wechat-qr-code.png" alt="微信二维码" height="200">
+<img src="docs/wechat-qr-code.png" alt="WeChat QR code" height="200">
 
-## 许可
+## License
 
 Apache-2.0
