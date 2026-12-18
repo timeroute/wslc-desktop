@@ -98,7 +98,8 @@
 - Windows x64 MSI（`WSLc.Desktop-<version>-x86_64.msi`），由 tag `v*` 的 GitHub Actions 构建并挂到 Release。同版本安装沿用固定 `UpgradeCode` 覆盖旧包。安装程序带桌面快捷方式；主窗口为侧栏加标题栏。
 - 容器日志走 [`timeroute/wslc-rs`](https://github.com/timeroute/wslc-rs) 的 `LogsOptions`（`wslc --session wslc-desktop container logs`）。
 
-[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/timeroute/wslc-desktop/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/timeroute/wslc-desktop/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/timeroute/wslc-desktop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/timeroute/wslc-desktop/compare/v0.1.2...v0.1.3
