@@ -44,12 +44,6 @@ impl AppView {
             .size_full()
             .gap_4()
             .child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(t.overview_intro),
-            )
-            .child(
                 h_flex()
                     .w_full()
                     .gap_3()
@@ -162,12 +156,6 @@ impl AppView {
                             .text_color(cx.theme().muted_foreground)
                             .child(self.status.message.clone()),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(t.overview_persist_hint),
-                    ),
             ))
             .child(
                 h_flex()

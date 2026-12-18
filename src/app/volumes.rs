@@ -157,12 +157,6 @@ impl AppView {
             modal_panel(cx)
                 .child(div().font_semibold().text_base().child(t.create_volume_title))
                 .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t.create_volume_intro),
-                )
-                .child(
                     v_flex()
                         .gap_2()
                         .child(Label::new(t.volume_name_label))

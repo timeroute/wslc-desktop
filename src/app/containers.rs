@@ -291,6 +291,7 @@ impl AppView {
     }
 
     pub(crate) fn dismiss_logs_modal(&mut self, cx: &mut Context<Self>) {
+        self.stop_log_stream();
         self.logs_modal_open = false;
         self.logs_text = SharedString::default();
         self.logs_title = SharedString::default();
@@ -404,24 +405,6 @@ impl AppView {
         });
     }
 
-    pub(crate) fn open_container_logs(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.ops_disabled() {
-            return;
-        }
-        let Some(item) = self.containers.get(index) else {
-            return;
-        };
-        let key = Self::container_key(item);
-        let title = key.clone();
-        let failed = self.t().container_logs_failed;
-        self.with_busy(cx, move |client| {
-            let text = client
-                .container_logs(&key)
-                .map_err(|e| anyhow::anyhow!(i18n::fmt1(failed, "err", e.to_string())))?;
-            Ok(format!("__LOGS__\0{title}\0{text}"))
-        });
-    }
-
     pub(crate) fn open_container_inspect(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.ops_disabled() {
             return;
@@ -440,57 +423,6 @@ impl AppView {
         });
     }
 
-    pub(crate) fn open_exec_modal(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.ops_disabled() {
-            return;
-        }
-        let Some(item) = self.containers.get(index) else {
-            return;
-        };
-        let key = Self::container_key(item);
-        let t = self.t();
-        self.exec_target_key = key.into();
-        self.exec_input.update(cx, |state, cx| {
-            state.set_value("uname -a", window, cx);
-            state.set_placeholder(t.container_exec_placeholder, window, cx);
-        });
-        self.exec_modal_open = true;
-        cx.notify();
-    }
-
-    pub(crate) fn dismiss_exec_modal(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
-        }
-        self.exec_modal_open = false;
-        self.exec_target_key = SharedString::default();
-        cx.notify();
-    }
-
-    pub(crate) fn submit_exec(&mut self, cx: &mut Context<Self>) {
-        if self.sdk_locked() || self.busy {
-            return;
-        }
-        let key = self.exec_target_key.to_string();
-        if key.is_empty() {
-            return;
-        }
-        let command = self.exec_input.read(cx).value().to_string();
-        let title = i18n::fmt1(self.t().container_exec_heading, "name", &key);
-        let failed = self.t().container_exec_failed;
-        self.exec_modal_open = false;
-        self.with_busy(cx, move |client| {
-            let text = client
-                .container_exec(&key, &command)
-                .map_err(|e| anyhow::anyhow!(i18n::fmt1(failed, "err", e.to_string())))?;
-            Ok(format!("__LOGS__\0{title}\0{text}"))
-        });
-    }
     pub(crate) fn render_container_row(
         &self,
         index: usize,
@@ -684,13 +616,13 @@ impl AppView {
                                     })),
                             )
                             .child(
-                                Button::new(("container-exec", index))
+                                Button::new(("container-shell", index))
                                     .small()
                                     .icon(IconName::SquareTerminal)
-                                    .tooltip(t.exec)
+                                    .tooltip(t.shell)
                                     .disabled(ops_off || !running)
                                     .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.open_exec_modal(index, window, cx);
+                                        this.open_container_shell(index, window, cx);
                                     })),
                             )
                             .child(
@@ -954,12 +886,6 @@ impl AppView {
                         .text_base()
                         .child(t.create_container_title),
                 )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t.create_container_intro),
-                )
                 .child(template_section)
                 .child(
                     v_flex()
@@ -995,13 +921,7 @@ impl AppView {
                     v_flex()
                         .gap_2()
                         .child(Label::new(t.container_networks_label))
-                        .child(Input::new(&self.networks_input))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(t.container_networks_hint),
-                        ),
+                        .child(Input::new(&self.networks_input)),
                 )
                 .child(
                     v_flex()
@@ -1019,13 +939,7 @@ impl AppView {
                     v_flex()
                         .gap_2()
                         .child(Label::new(t.env_label))
-                        .child(Input::new(&self.env_input))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(t.env_hint),
-                        ),
+                        .child(Input::new(&self.env_input)),
                 )
                 .child(
                     h_flex()
@@ -1132,61 +1046,6 @@ impl AppView {
         )
     }
 
-    pub(crate) fn render_exec_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = self.t();
-        let running = self.busy && self.exec_modal_open;
-        modal_scrim(
-            "exec-modal",
-            cx,
-            modal_panel(cx)
-                .w(px(520.))
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_base()
-                        .child(t.container_exec_title),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(format!(
-                            "{} · {}",
-                            t.container_exec_intro, self.exec_target_key
-                        )),
-                )
-                .child(Input::new(&self.exec_input))
-                .child(
-                    h_flex()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("exec-cancel")
-                                .small()
-                                .label(t.cancel)
-                                .disabled(running)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.dismiss_exec_modal(cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("exec-run")
-                                .small()
-                                .primary()
-                                .label(if running {
-                                    t.working
-                                } else {
-                                    t.container_exec_run
-                                })
-                                .disabled(self.sdk_locked() || running)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.submit_exec(cx);
-                                })),
-                        ),
-                ),
-        )
-    }
-
     pub(crate) fn render_logs_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.t();
         let body: SharedString = if self.logs_text.is_empty() {
@@ -1196,8 +1055,6 @@ impl AppView {
         };
         let heading = if self.logs_title.to_ascii_lowercase().contains("inspect") {
             t.container_inspect_title
-        } else if self.logs_title.to_ascii_lowercase().contains("exec") {
-            t.container_exec_title
         } else {
             t.container_logs_title
         };

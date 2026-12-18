@@ -4,7 +4,7 @@
   Optional: download Microsoft.WSL.Containers for local `cargo run` / PATH setup.
 
 .DESCRIPTION
-  The MSI does **not** bundle wslcsdk.dll. LIVE mode loads the host copy
+  The installer does **not** bundle wslcsdk.dll. LIVE mode loads the host copy
   (WSL install dir or PATH). Use this script only when developing without a
   system SDK on PATH.
 

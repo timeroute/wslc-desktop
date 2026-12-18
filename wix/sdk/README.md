@@ -1,6 +1,6 @@
 # SDK notes
 
-The MSI does **not** embed `wslcsdk.dll`. At runtime the app:
+The installer does **not** embed `wslcsdk.dll`. At runtime the app:
 
 1. Reads the WSL package version from `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss\Msi\Version`
 2. Picks a matching [Microsoft.WSL.Containers](https://www.nuget.org/packages/Microsoft.WSL.Containers) release

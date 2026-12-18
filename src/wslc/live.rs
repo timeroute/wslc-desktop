@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, Result};
 
 use super::catalog::{Catalog, PersistedContainer};
+use super::cli;
 use super::errors::is_already_exists_error;
 use super::prefs::SessionPrefs;
 use super::{
@@ -16,7 +17,6 @@ use super::{
     EngineStatus, ImageInfo, NetworkInfo, PortMapping, PullEvent, VolumeInfo, VolumeMapping,
 };
 
-const SESSION_NAME: &str = "wslc-desktop";
 const DEFAULT_VOLUME_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -80,18 +80,13 @@ pub enum Cmd {
         reference: String,
         events: Sender<PullEvent>,
     },
-    ContainerLogs {
-        key: String,
-        reply: Sender<Result<String>>,
-    },
     ContainerInspect {
         key: String,
         reply: Sender<Result<String>>,
     },
-    ContainerExec {
-        key: String,
-        command: String,
-        reply: Sender<Result<String>>,
+    /// Terminate the VM and start a new session with the latest prefs.
+    RestartSession {
+        reply: Sender<Result<()>>,
     },
     Shutdown,
 }
@@ -330,18 +325,8 @@ impl LiveState {
 
         let prefs = SessionPrefs::load().clamp();
 
-        // Dedicated desktop session — not shared with the `wslc` CLI.
-        let path = storage_path();
-        std::fs::create_dir_all(&path)
-            .map_err(|e| anyhow!("failed to create session storage {}: {e}", path.display()))?;
-
-        let mut builder = wslc::Session::builder(SESSION_NAME, path)
-            .cpu_count(prefs.cpu_count)
-            .memory_mb(prefs.memory_mb);
-        if let Some(host) = prefs.host_loopback.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            builder = builder.host_loopback(host);
-        }
-        let session = builder.start().map_err(|e| anyhow!("{e}"))?;
+        // Dedicated desktop session — CLI ops use the same `--session` name.
+        let session = start_session_with_prefs(&prefs)?;
 
         let mut state = Self {
             session,
@@ -425,18 +410,22 @@ impl LiveState {
     fn find_container_mut(&mut self, key: &str) -> Result<&mut TrackedContainer> {
         self.containers
             .iter_mut()
-            .find(|c| c.name == key || c.id == key || c.id.starts_with(key))
+            .find(|c| container_key_matches(&c.id, &c.name, key))
             .ok_or_else(|| anyhow!("container not found: {key}"))
     }
 
     fn find_container(&self, key: &str) -> Result<&TrackedContainer> {
         self.containers
             .iter()
-            .find(|c| c.name == key || c.id == key || c.id.starts_with(key))
+            .find(|c| container_key_matches(&c.id, &c.name, key))
             .ok_or_else(|| anyhow!("container not found: {key}"))
     }
 
     fn list_containers(&mut self, all: bool) -> Result<Vec<ContainerInfo>> {
+        // Merge containers that exist in the session but not in our catalog
+        // (created via CLI / other tools). C SDK has no ListContainers.
+        self.adopt_containers_from_cli();
+
         let mut rows = Vec::new();
         let mut keep = Vec::new();
         let prior_len = self.containers.len();
@@ -541,45 +530,11 @@ impl LiveState {
         }
     }
 
-    fn container_exec(&self, key: &str, command: &str) -> Result<String> {
-        let tracked = self.find_container(key)?;
-        let cmd = command.trim();
-        if cmd.is_empty() {
-            return Err(anyhow!("command is empty"));
-        }
-        let args = split_command_line(cmd);
-        if args.is_empty() {
-            return Err(anyhow!("command is empty"));
-        }
-        let proc = tracked
-            .handle
-            .exec(
-                wslc::ProcessOptions::new(args)
-                    .capture_stdout()
-                    .capture_stderr(),
-            )
-            .map_err(|e| anyhow!("{e}"))?;
-        let out = proc.wait_with_output().map_err(|e| anyhow!("{e}"))?;
-        let mut body = String::from_utf8_lossy(&out.stdout).into_owned();
-        let err = String::from_utf8_lossy(&out.stderr);
-        if !err.trim().is_empty() {
-            if !body.is_empty() {
-                body.push('\n');
-            }
-            body.push_str(&err);
-        }
-        if body.trim().is_empty() {
-            Ok(format!("(exit {})", out.status))
-        } else {
-            Ok(body)
-        }
-    }
-
     fn remove_container(&mut self, key: &str) -> Result<()> {
         let idx = self
             .containers
             .iter()
-            .position(|c| c.name == key || c.id == key || c.id.starts_with(key))
+            .position(|c| container_key_matches(&c.id, &c.name, key))
             .ok_or_else(|| anyhow!("container not found: {key}"))?;
         let tracked = self.containers.remove(idx);
         let _ = tracked
@@ -856,32 +811,6 @@ impl LiveState {
         Ok(())
     }
 
-    fn container_logs(&self, key: &str) -> Result<String> {
-        let tracked = self.find_container(key)?;
-        // Forked wslc-rs exposes Logs via `wslc --session <name> container logs`
-        // (public C SDK still has no Logs export). Do not use follow — UI call is
-        // synchronous. Override CLI with WSLC_CLI_PATH when needed.
-        let options = wslc::LogsOptions::new().tail(200).timestamps(true);
-        match tracked.handle.logs(options) {
-            Ok(logs) => {
-                let mut body = logs.stdout_lossy().into_owned();
-                let err = logs.stderr_lossy();
-                if !err.trim().is_empty() {
-                    if !body.is_empty() {
-                        body.push('\n');
-                    }
-                    body.push_str(&err);
-                }
-                if body.trim().is_empty() {
-                    Ok("(no container log output)".into())
-                } else {
-                    Ok(body)
-                }
-            }
-            Err(err) => Err(anyhow!("container logs failed: {err}")),
-        }
-    }
-
     fn pull(&self, reference: &str, events: &Sender<PullEvent>) {
         let reference = reference.trim();
         if reference.is_empty() {
@@ -921,11 +850,150 @@ impl LiveState {
         }
     }
 
+    fn adopt_containers_from_cli(&mut self) {
+        let Ok(raw) = cli::list_containers_json() else {
+            return;
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            return;
+        };
+        let items = match value {
+            serde_json::Value::Array(items) => items,
+            serde_json::Value::Object(map) => map
+                .get("containers")
+                .or_else(|| map.get("Containers"))
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default(),
+            _ => return,
+        };
+
+        let mut adopted = false;
+        for item in items {
+            let id = json_str(&item, &["Id", "ID", "id", "ContainerId"]).unwrap_or_default();
+            let name = json_str(&item, &["Names", "Name", "names", "name"]).unwrap_or_default();
+            let name = name
+                .trim_start_matches('/')
+                .split(',')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let key = if !id.is_empty() {
+                id.as_str()
+            } else if !name.is_empty() {
+                name.as_str()
+            } else {
+                continue;
+            };
+            if self.containers.iter().any(|c| {
+                container_key_matches(&c.id, &c.name, key)
+                    || (!name.is_empty() && c.name == name)
+            }) {
+                continue;
+            }
+            match self.session.open_container(key) {
+                Ok(handle) => {
+                    let resolved_id = handle.id().unwrap_or_else(|_| id.clone());
+                    let resolved_name = if name.is_empty() {
+                        resolved_id.clone()
+                    } else {
+                        name
+                    };
+                    let image =
+                        json_str(&item, &["Image", "image"]).unwrap_or_else(|| "unknown".into());
+                    self.containers.push(TrackedContainer {
+                        id: resolved_id,
+                        name: resolved_name,
+                        image,
+                        ports: String::new(),
+                        volumes: String::new(),
+                        auto_remove: false,
+                        created: "adopted".into(),
+                        handle,
+                    });
+                    adopted = true;
+                }
+                Err(_) => continue,
+            }
+        }
+        if adopted {
+            let _ = self.persist_catalog();
+        }
+    }
+
+    fn restart_session(&mut self) -> Result<()> {
+        let prefs = SessionPrefs::load().clamp();
+        let _ = self.persist_catalog();
+        // Drop OpenContainer handles before tearing down the VM.
+        self.containers.clear();
+        self.session
+            .terminate()
+            .map_err(|e| anyhow!("terminate session: {e}"))?;
+        self.session = start_session_with_prefs(&prefs)
+            .map_err(|e| anyhow!("restart session: {e}"))?;
+        self.prefs = prefs;
+        self.restore_catalog();
+        Ok(())
+    }
+
     fn shutdown(self) {
         // Do not terminate the session: keep the VM + containers alive so the
         // next launch can reopen handles via OpenContainer + the local catalog.
         let _ = self.persist_catalog();
     }
+}
+
+fn container_key_matches(id: &str, name: &str, key: &str) -> bool {
+    if name == key || id == key {
+        return true;
+    }
+    // Short-ID prefixes only — avoid matching on tiny accidental substrings.
+    key.len() >= 12 && id.starts_with(key)
+}
+
+fn json_str(value: &serde_json::Value, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        let Some(v) = value.get(*key) else {
+            continue;
+        };
+        if let Some(s) = v.as_str() {
+            let s = s.trim();
+            if !s.is_empty() {
+                return Some(s.to_string());
+            }
+        }
+        // Docker / wslc may emit Names as ["foo"] rather than a string.
+        if let Some(items) = v.as_array() {
+            for item in items {
+                if let Some(s) = item.as_str() {
+                    let s = s.trim();
+                    if !s.is_empty() {
+                        return Some(s.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn start_session_with_prefs(prefs: &SessionPrefs) -> Result<wslc::Session> {
+    let path = storage_path();
+    std::fs::create_dir_all(&path)
+        .map_err(|e| anyhow!("failed to create session storage {}: {e}", path.display()))?;
+    let mut builder = wslc::Session::builder(cli::SESSION_NAME, &path)
+        .cpu_count(prefs.cpu_count)
+        .memory_mb(prefs.memory_mb);
+    if let Some(host) = prefs
+        .host_loopback
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        builder = builder.host_loopback(host);
+    }
+    builder.start().map_err(|e| anyhow!("{e}"))
 }
 
 fn storage_path() -> PathBuf {
@@ -1089,18 +1157,11 @@ fn live_worker(mut state: LiveState, rx: mpsc::Receiver<Cmd>) {
             Cmd::StartPull { reference, events } => {
                 state.pull(&reference, &events);
             }
-            Cmd::ContainerLogs { key, reply } => {
-                let _ = reply.send(state.container_logs(&key));
-            }
             Cmd::ContainerInspect { key, reply } => {
                 let _ = reply.send(state.container_inspect(&key));
             }
-            Cmd::ContainerExec {
-                key,
-                command,
-                reply,
-            } => {
-                let _ = reply.send(state.container_exec(&key, &command));
+            Cmd::RestartSession { reply } => {
+                let _ = reply.send(state.restart_session());
             }
             Cmd::Shutdown => break,
         }

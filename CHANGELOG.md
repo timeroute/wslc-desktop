@@ -6,6 +6,17 @@ User-visible changes are recorded here. The format follows [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-18
+
+### Changed
+
+- Switch the Windows installer to Inno Setup per-user `WSLc.Desktop-<version>-windows-x86_64-setup.exe` (same approach as scidata-studio); WiX MSI is no longer published. Uninstall any previous MSI before installing the setup.exe.
+- Upgrade GPUI Kit to 1.0.0 (official GPUI 0.3.0); minimum Rust is now 1.100.1. Tray uses a local vendored `gpui-tray` on official `gpui` 0.3 until an upstream-compatible crate is available.
+- Interactive Shell: Containers row gains Shell, embedding vendored `gpui_xterm` + ConPTY via `wslc exec -it`; the one-shot Exec entry is removed.
+- Container logs stream with `wslc … logs --follow` (stop on close) and no longer block the SDK worker.
+- Settings adds “Restart session to apply”, which terminates and recreates the session so CPU / memory / host loopback take effect.
+- Refreshing the container list adopts out-of-catalog session containers via `wslc container list --format json`.
+
 ## [0.1.5] - 2026-11-30
 
 ### Changed
@@ -85,7 +96,8 @@ User-visible changes are recorded here. The format follows [Keep a Changelog](ht
 - MSI installer with same-version upgrade, desktop shortcut, sidebar, and title bar.
 - Container logs use the `wslc-rs` fork rather than a separate CLI path.
 
-[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/timeroute/wslc-desktop/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/timeroute/wslc-desktop/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/timeroute/wslc-desktop/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/timeroute/wslc-desktop/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/timeroute/wslc-desktop/compare/v0.1.2...v0.1.3

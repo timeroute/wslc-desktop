@@ -1,4 +1,5 @@
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, tooltip::Tooltip, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::AppView;
@@ -190,18 +191,21 @@ pub(crate) fn settings_card(cx: &Context<AppView>) -> Div {
         .bg(cx.theme().secondary.opacity(0.28))
 }
 
-/// Settings card with shared title + muted hint header.
+/// Settings card with a title; optional muted hint (skipped when empty).
 pub(crate) fn settings_card_section(
     title: impl Into<SharedString>,
     hint: impl Into<SharedString>,
     cx: &Context<AppView>,
 ) -> Div {
+    let hint = hint.into();
     settings_card(cx)
         .child(div().font_medium().text_sm().child(title.into()))
-        .child(
-            div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(hint.into()),
-        )
+        .when(!hint.is_empty(), |card| {
+            card.child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(hint),
+            )
+        })
 }

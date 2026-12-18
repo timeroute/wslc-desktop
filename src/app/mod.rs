@@ -12,8 +12,10 @@ use crate::wslc::{
 
 mod close;
 mod confirm;
+mod container_shell;
 mod containers;
 mod images;
+mod log_stream;
 mod networks;
 mod overview;
 mod parsing;
@@ -26,6 +28,9 @@ mod state;
 pub(crate) mod tray_icon;
 mod volumes;
 mod widgets;
+
+use container_shell::ShellSession;
+use log_stream::LogStream;
 
 pub use state::Section;
 
@@ -82,7 +87,6 @@ pub struct AppView {
     host_loopback_input: Entity<InputState>,
     network_ipv6: bool,
     network_internal: bool,
-    exec_input: Entity<InputState>,
     create_auto_remove: bool,
     templates: TemplateStore,
     template_save_open: bool,
@@ -98,8 +102,11 @@ pub struct AppView {
     logs_modal_open: bool,
     logs_title: SharedString,
     logs_text: SharedString,
-    exec_modal_open: bool,
-    exec_target_key: SharedString,
+    log_stream: Option<LogStream>,
+    log_stream_poll_generation: u64,
+    /// Interactive PTY shell (`gpui_xterm` + `wslc exec -it`).
+    shell_session: Option<ShellSession>,
+    shell_target_key: SharedString,
     confirm: Option<ConfirmAction>,
     close_prompt_open: bool,
     window_hidden: bool,
@@ -176,11 +183,6 @@ impl AppView {
             cx.new(|cx| InputState::new(window, cx).placeholder(t.network_subnet_placeholder));
         let network_gateway_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t.network_gateway_placeholder));
-        let exec_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(t.container_exec_placeholder)
-                .default_value("uname -a")
-        });
         let session_prefs = WslcClient::load_session_prefs();
         let theme_pref = session_prefs.theme;
         let theme_mode = refresh::theme_mode_for(theme_pref, window);
@@ -229,7 +231,6 @@ impl AppView {
             }),
             network_ipv6: false,
             network_internal: false,
-            exec_input,
             create_auto_remove: false,
             templates: TemplateStore::load(),
             template_save_open: false,
@@ -245,8 +246,10 @@ impl AppView {
             logs_modal_open: false,
             logs_title: SharedString::default(),
             logs_text: SharedString::default(),
-            exec_modal_open: false,
-            exec_target_key: SharedString::default(),
+            log_stream: None,
+            log_stream_poll_generation: 0,
+            shell_session: None,
+            shell_target_key: SharedString::default(),
             confirm: None,
             close_prompt_open: false,
             window_hidden: false,
@@ -366,8 +369,8 @@ impl Render for AppView {
             .when(self.logs_modal_open, |root| {
                 root.child(self.render_logs_modal(cx))
             })
-            .when(self.exec_modal_open, |root| {
-                root.child(self.render_exec_modal(cx))
+            .when(self.shell_session.is_some(), |root| {
+                root.child(self.render_shell_modal(cx))
             })
             .when(self.confirm.is_some(), |root| {
                 root.child(self.render_confirm_modal(cx))
@@ -380,7 +383,6 @@ impl Render for AppView {
                     && !show_setup
                     && !self.pull_modal_open
                     && !self.volume_modal_open
-                    && !self.exec_modal_open
                     && self.confirm.is_none()
                     && !self.close_prompt_open,
                 |root| root.child(self.render_busy_overlay(cx)),

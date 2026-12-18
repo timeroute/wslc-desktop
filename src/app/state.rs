@@ -108,7 +108,7 @@ impl super::AppView {
             || self.busy
             || self.pull_phase == PullPhase::Pulling
             || self.logs_modal_open
-            || self.exec_modal_open
+            || self.shell_session.is_some()
             || self.confirm.is_some()
             || self.close_prompt_open
             || self.volume_modal_open

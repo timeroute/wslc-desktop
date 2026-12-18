@@ -14,7 +14,7 @@ use smol::Timer;
 
 use crate::i18n::{self, Locale};
 use crate::wslc::{
-    APP_VERSION, CloseBehavior, GITHUB_REPO_URL, HOMEPAGE_URL, SessionPrefs, ThemePref,
+    APP_VERSION, CloseBehavior, GITHUB_REPO_URL, HOMEPAGE_URL, ThemePref,
     UpdateStatus, WslcClient, check_latest, open_url, releases_url,
 };
 
@@ -49,6 +49,30 @@ impl AppView {
                 self.set_status(msg, cx);
             }
         }
+    }
+
+    /// Persist prefs (if needed), terminate the session VM, and recreate it so
+    /// CPU / memory / host loopback take effect. Containers are interrupted.
+    pub(crate) fn restart_session_apply_prefs(&mut self, cx: &mut Context<Self>) {
+        if self.ops_disabled() {
+            return;
+        }
+        let _ = self.save_host_loopback(cx);
+        let prefs = self.session_prefs.clone().clamp();
+        self.session_prefs = prefs.clone();
+        if let Err(err) = WslcClient::save_session_prefs(prefs) {
+            let msg = i18n::fmt1(self.t().error_prefix, "err", err.to_string());
+            self.set_status(msg, cx);
+            return;
+        }
+        let ok = self.t().settings_restart_session_ok;
+        let failed = self.t().settings_restart_session_failed;
+        self.with_busy(cx, move |client| {
+            client
+                .restart_session()
+                .map_err(|e| anyhow::anyhow!(i18n::fmt1(failed, "err", e.to_string())))?;
+            Ok(ok.to_string())
+        });
     }
 
     /// Open Settings and kick off a GitHub release check if needed.
@@ -199,13 +223,7 @@ impl AppView {
                     .max_w(px(560.))
                     .pb_6()
                     .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(t.settings_intro),
-                    )
-                    .child(
-                        settings_card_section(t.language, t.language_hint, cx).child(
+                        settings_card_section(t.language, "", cx).child(
                                 h_flex()
                                     .gap_2()
                                     .flex_wrap()
@@ -230,7 +248,7 @@ impl AppView {
                             ),
                     )
                     .child(
-                        settings_card_section(t.theme, t.theme_hint, cx).child(
+                        settings_card_section(t.theme, "", cx).child(
                                 h_flex()
                                     .gap_2()
                                     .flex_wrap()
@@ -264,7 +282,7 @@ impl AppView {
                             ),
                     )
                     .child(
-                        settings_card_section(t.settings_close, t.settings_close_hint, cx).child(
+                        settings_card_section(t.settings_close, "", cx).child(
                                 h_flex()
                                     .gap_2()
                                     .flex_wrap()
@@ -313,7 +331,7 @@ impl AppView {
                             ),
                     )
                     .child(
-                        settings_card_section(t.settings_session, t.settings_session_hint, cx)
+                        settings_card_section(t.settings_session, "", cx)
                             .child(
                                 div()
                                     .text_xs()
@@ -366,12 +384,6 @@ impl AppView {
                             )
                             .child(Input::new(&self.host_loopback_input))
                             .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(t.host_loopback_hint),
-                            )
-                            .child(
                                 Button::new("host-loopback-save")
                                     .small()
                                     .label(t.template_save_confirm)
@@ -380,24 +392,18 @@ impl AppView {
                                     })),
                             )
                             .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(i18n::fmt2(
-                                        &i18n::fmt1(
-                                            t.settings_session_summary,
-                                            "path",
-                                            SessionPrefs::path().display().to_string(),
-                                        ),
-                                        "cpu",
-                                        self.session_prefs.cpu_count.to_string(),
-                                        "memory",
-                                        self.session_prefs.memory_mb.to_string(),
-                                    )),
+                                Button::new("settings-restart-session")
+                                    .small()
+                                    .danger()
+                                    .label(t.settings_restart_session)
+                                    .disabled(self.ops_disabled())
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.restart_session_apply_prefs(cx);
+                                    })),
                             ),
                     )
                     .child(
-                        settings_card_section(t.settings_about, t.settings_about_hint, cx)
+                        settings_card_section(t.settings_about, "", cx)
                             .child(
                                 div().text_sm().child(format!(
                                     "{}  {}",
@@ -467,34 +473,26 @@ impl AppView {
                             ),
                     )
                     .child(
-                        settings_card_section(t.settings_community, t.settings_community_hint, cx)
-                            .child(
-                                div().text_sm().child(i18n::fmt1(
-                                    t.settings_community_intro,
-                                    "id",
-                                    WECHAT_ID,
-                                )),
-                            )
-                            .child(
-                                h_flex()
-                                    .gap_2()
-                                    .items_center()
-                                    .flex_wrap()
-                                    .child(
-                                        div().text_sm().child(format!(
-                                            "{}  {}",
-                                            t.settings_community_wechat_id, WECHAT_ID
-                                        )),
-                                    )
-                                    .child(
-                                        Button::new("community-copy-wechat")
-                                            .small()
-                                            .label(t.settings_community_copy)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.copy_wechat_id(cx);
-                                            })),
-                                    ),
-                            ),
+                        settings_card_section(t.settings_community, "", cx).child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .flex_wrap()
+                                .child(
+                                    div().text_sm().child(format!(
+                                        "{}  {}",
+                                        t.settings_community_wechat_id, WECHAT_ID
+                                    )),
+                                )
+                                .child(
+                                    Button::new("community-copy-wechat")
+                                        .small()
+                                        .label(t.settings_community_copy)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.copy_wechat_id(cx);
+                                        })),
+                                ),
+                        ),
                     ),
             )
     }

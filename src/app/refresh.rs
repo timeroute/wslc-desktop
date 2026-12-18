@@ -84,9 +84,6 @@ impl AppView {
         self.host_loopback_input.update(cx, |state, cx| {
             state.set_placeholder(t.host_loopback_placeholder, window, cx);
         });
-        self.exec_input.update(cx, |state, cx| {
-            state.set_placeholder(t.container_exec_placeholder, window, cx);
-        });
         if self.pull_phase == PullPhase::Idle {
             self.pull_status = t.pull_hint.into();
         }

@@ -180,12 +180,6 @@ impl AppView {
             modal_panel(cx)
                 .child(div().font_semibold().text_base().child(t.create_network_title))
                 .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t.create_network_intro),
-                )
-                .child(
                     v_flex()
                         .gap_2()
                         .child(Label::new(t.network_name_label))
@@ -195,13 +189,7 @@ impl AppView {
                     v_flex()
                         .gap_2()
                         .child(Label::new(t.network_subnet_label))
-                        .child(Input::new(&self.network_subnet_input))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(t.network_subnet_hint),
-                        ),
+                        .child(Input::new(&self.network_subnet_input)),
                 )
                 .child(
                     v_flex()

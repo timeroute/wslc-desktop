@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-18
+
+### 变更
+
+- Windows 安装包改为 Inno Setup per-user `WSLc.Desktop-<version>-windows-x86_64-setup.exe`（对齐 scidata-studio）；不再发布 WiX MSI。若曾装 MSI，请先卸载再装 setup.exe。
+- 升级 GPUI Kit 到 1.0.0（官方 GPUI 0.3.0）；最低 Rust 提升到 1.100.1。托盘改用本地 vendored `gpui-tray`（官方 `gpui` 0.3），待上游发布兼容包后可去掉。
+- 交互式 Shell：容器行新增「终端」，内嵌 vendored `gpui_xterm` + ConPTY，通过 `wslc exec -it` 进入容器；去掉原一次性「执行」入口。
+- 容器日志改为 `wslc … logs --follow` 流式输出（可关闭停止）；不再阻塞 SDK worker。
+- 设置页新增「重启会话以应用」，真正 terminate + 重建会话以使 CPU/内存/回环生效。
+- 刷新容器列表时用 `wslc container list --format json` 收养会话中、catalog 外的容器。
+
 ## [0.1.5] - 2026-11-30
 
 ### 变更

@@ -78,7 +78,9 @@ fn main() {
             ..TitleBar::window_options()
         };
 
-        let (window_handle, view) = gpui_kit::open_window(window_options, cx, |window, cx| {
+        // Kit 1.0 / GPUI 0.3: open_window is async; drop the Task before it
+        // finishes and the window never appears.
+        let open = gpui_kit::open_window(window_options, cx, |window, cx| {
             window.activate_window();
             // Title must stay stable: second-instance activation finds this window by title.
             window.set_window_title("WSLc Desktop");
@@ -89,13 +91,17 @@ fn main() {
                     .unwrap_or(true)
             });
             view
-        })
-        .expect("Failed to open window");
-
-        cx.set_global(DesktopShell {
-            window: window_handle,
-            view: view.downgrade(),
         });
+        cx.spawn(async move |cx| {
+            let (window_handle, view) = open.await.expect("Failed to open window");
+            cx.update(|cx| {
+                cx.set_global(DesktopShell {
+                    window: window_handle,
+                    view: view.downgrade(),
+                });
+            });
+        })
+        .detach();
     });
 }
 

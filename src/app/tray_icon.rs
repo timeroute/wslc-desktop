@@ -109,7 +109,9 @@ mod windows_tray {
                 }
             }
         }
-        Icon::from_rgba(Arc::<[u8]>::from(rgba), SIZE, SIZE).expect("tray icon rgba")
+        Icon::from_rgba(Arc::<[u8]>::from(rgba), SIZE, SIZE)
+            .build()
+            .expect("tray icon rgba")
     }
 }
 

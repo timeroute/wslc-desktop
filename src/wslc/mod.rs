@@ -1,7 +1,9 @@
 //! Backend for WSL Containers via the official `wslc` Rust SDK (`wslcsdk.dll`).
 //!
-//! There is no CLI path and no demo mode. The app must obtain a live SDK session
-//! (download/cache `wslcsdk.dll`, then open a Session) before any operations.
+//! Core ops go through a live SDK session (download/cache `wslcsdk.dll`, then
+//! open a Session). Where the public SDK still lacks APIs (streaming logs,
+//! container list, interactive `exec -it`), the app also shells out to `wslc`
+//! against the same `--session` name — see [`cli`].
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -10,6 +12,7 @@ use std::thread;
 use anyhow::{Result, anyhow};
 
 mod catalog;
+pub mod cli;
 mod errors;
 #[cfg(windows)]
 mod live;
@@ -424,36 +427,11 @@ impl WslcClient {
         }
     }
 
-    pub fn container_logs(&self, name_or_id: &str) -> Result<String> {
-        match &self.inner.backend {
-            #[cfg(windows)]
-            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::ContainerLogs {
-                key: name_or_id.to_string(),
-                reply,
-            }),
-            #[cfg(not(windows))]
-            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
-        }
-    }
-
     pub fn container_inspect(&self, name_or_id: &str) -> Result<String> {
         match &self.inner.backend {
             #[cfg(windows)]
             Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::ContainerInspect {
                 key: name_or_id.to_string(),
-                reply,
-            }),
-            #[cfg(not(windows))]
-            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
-        }
-    }
-
-    pub fn container_exec(&self, name_or_id: &str, command: &str) -> Result<String> {
-        match &self.inner.backend {
-            #[cfg(windows)]
-            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::ContainerExec {
-                key: name_or_id.to_string(),
-                command: command.to_string(),
                 reply,
             }),
             #[cfg(not(windows))]
@@ -531,6 +509,17 @@ impl WslcClient {
 
     pub fn load_session_prefs() -> SessionPrefs {
         SessionPrefs::load().clamp()
+    }
+
+    /// Terminate the current session VM and start a new one with saved prefs.
+    /// Running containers are interrupted; catalog entries are re-opened afterward.
+    pub fn restart_session(&self) -> Result<()> {
+        match &self.inner.backend {
+            #[cfg(windows)]
+            Backend::Live { tx, .. } => live::call(tx, |reply| live::Cmd::RestartSession { reply }),
+            #[cfg(not(windows))]
+            Backend::Unsupported => Err(anyhow!("WSL Containers SDK unavailable")),
+        }
     }
 
     pub fn remove_volume(&self, name: &str) -> Result<()> {
